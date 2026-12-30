@@ -7,7 +7,7 @@ export PYTHONHASHSEED := 0
 setup:           ## Python 3.10 environment in .venv (needs uv, and g++ for the planner)
 	uv venv -q --allow-existing --python 3.10 .venv
 	uv pip install --require-hashes --python $(PY) -r requirements.txt
-check:           ## fast tests: checks catch planted contacts, saved plans replay (about a minute)
+check:           ## fast tests: checks catch planted contacts, saved plans replay (two to four minutes)
 	$(PY) -m pytest -q tests
 verify:          ## replay every saved plan and compare with the saved numbers
 	$(PY) bench/run.py verify results/planner --jobs 4

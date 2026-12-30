@@ -1,5 +1,5 @@
 from multiprocessing import Process, SimpleQueue
-from time import monotonic
+from time import monotonic, sleep
 import math, random
 import mujoco as mj
 import numpy as np
@@ -82,7 +82,7 @@ def plan(p):
             hold -= 1
             if not left.any():
                 cmd[:] = np.where(abs(q-home).max(1,keepdims=True)<.25,(home-q)/dt,cmd)
-            v = np.clip(cmd, v-p.amax*dt, v+p.amax*dt)
+            v = np.clip(np.clip(cmd,-p.vmax,p.vmax), v-p.amax*dt, v+p.amax*dt)
             q = np.clip(q.astype('f') + dt*v, p.lower.astype('f'), p.upper.astype('f'))
             if hit(p.qadr,q): return
             track.append(q.astype(float))
@@ -135,12 +135,12 @@ def plan(p):
             try:
                 for item in search(i): queue.put(item)
             except TimeoutError: pass
-            finally:
-                queue.put(None)
         jobs = [Process(target=run,args=(i,)) for i in range(count)]
         for job in jobs: job.start()
-        for job in jobs: yield from iter(queue.get,None)
-        for job in jobs: job.join()
+        while monotonic()-start<40 and (any(j.is_alive() for j in jobs) or not queue.empty()):
+            if queue.empty(): sleep(.001)
+            else: yield queue.get()
+        for job in jobs: job.kill()
     # Reserve later starts for missing targets.
     def gather(worker):
         pairs = [(t,a) for t,a in zip(*np.where(distance<.902)) if t%count==worker]
@@ -163,7 +163,7 @@ def plan(p):
         if not choices[t]: tours[a].append(node)
         group[node] = choices[t]
         choices[t].append(node)
-        if rank[0]<=0 and 2*len(path)+dwell-2 <= p.max_steps:
+        if rank[0]<=0 and monotonic()-start<30 and 2*len(path)+dwell-2 <= p.max_steps:
             tape = blank.copy()
             trip = np.vstack((path,[path[-1]]*dwell,path[-2::-1]))
             tape[:len(trip),a] = trip

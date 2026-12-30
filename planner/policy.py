@@ -53,7 +53,8 @@ def plan(p):
     for job in jobs:
         job.start()
     for i, job in enumerate(jobs):
-        job.join(max(0., start + 38 - time.monotonic()))
+        # On an overloaded machine wait longer for the first result.
+        job.join(max(0., start + (38 if any(scores) else 50) - time.monotonic()))
         if job.is_alive():
             job.kill()
             job.join()
@@ -85,7 +86,7 @@ def plan(p):
             if not remaining.any():
                 close = np.max(abs(home - q), 1) < .25
                 c[close] = (home[close] - q[close]) / p.dt
-            v = np.clip(c, v-dv, v+dv)
+            v = np.clip(np.clip(c, -p.vmax, p.vmax), v-dv, v+dv)
             new = np.clip(q.astype('f') + p.dt*v, lower, upper)
             # Resample the actual motion, including the very first step.
             delta = new.astype(float) - q
@@ -114,10 +115,11 @@ def plan(p):
     # Try all complete tours before dropping an arm. Keep the round trips in reserve.
     order = sorted(range(workers), key=lambda i: -scores[i])
     queue = [plans[i, 0].astype('f') for i in order]
-    while queue and time.monotonic() < start + 41:
+    limit = max(start + 41, time.monotonic() + 4)
+    while queue and time.monotonic() < limit:
         tape = queue.pop(0)
         tried = set()
-        while tape.any() and time.monotonic() < start + 41:
+        while tape.any() and time.monotonic() < limit:
             bad, parking = replay(tape)
             if not len(bad):
                 return tape
@@ -154,10 +156,11 @@ def plan(p):
     # If there is no reachable target, make a small checked excursion and park.
     tape = np.zeros_like(plans[0, 0], dtype='f')
     speed = .002
-    while speed > 0:
+    while speed > 1e-6:
         for a in range(arms):
             tape.fill(0)
             tape[:2, a, 0] = [speed, -speed][:p.max_steps]
             if not len(replay(tape)[0]):
                 return tape
         speed *= .1
+    return np.zeros_like(tape)

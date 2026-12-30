@@ -33,16 +33,17 @@ make view       # watch a plan in the complete MuJoCo environment (make video wr
 `make plan` does. The planner works against the clock (38 s, eight or more cores recommended), so a slower or busy
 machine gives somewhat longer plans.
 
-Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One of your own: `python bench/run.py plan cells --planner planner --name mine --episodes 100-105`
+Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One of your own: `.venv/bin/python bench/run.py plan cells --planner planner --name mine --episodes 100-105`
 
 ## What is compared, and what is not
 
 - **The problem** is the 8-arm, 40-target benchmark of [cuArms](https://github.com/NVlabs/cuarms) (commit `6589fad0`),
   built on the cell of [RoboBallet](https://doi.org/10.1126/scirobotics.ads1204) (Science Robotics, 2025). A target
-  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s.
+  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. The referee checks this for both sides.
 - **cuArms was run by us**, seed 0, 16 schedules per episode, on an RTX PRO 6000. It minimises a mix of costs, not time
   alone, and has a first plan after about a second. Our planner only chases time and always takes its 38 s.
-- **Speed limits differ in cuArms' favour.** We stay below 2.175 rad/s and 8 rad/s². Its plans reach 2.61 rad/s.
+- **Speed limits differ in cuArms' favour.** The referee holds our joints to 2.175 rad/s and 8 rad/s². cuArms' plans reach
+  2.61 rad/s in the last three joints and are replayed as they are.
 - **Contact** is checked with the meshes at 20 points inside every 0.1 s step. The original simulator looks only at the
   end of each step and misses contacts in between. This is dense sampling, not a proof.
 - cuArms plans with its own robot model made of spheres, and its own check accepts all ten plans. With our meshes,
@@ -63,13 +64,15 @@ We used these twelve to choose between versions, so treat them as a validation s
 5. Shift the start of each arm, or run its tour backwards, until no two arms meet.
 6. Replay the whole plan with the simulator's own rounding before returning it.
 
-Six searches run side by side and share the postures, links and tours they find.
+Six searches run side by side and share the postures, links and tours they find. The C++ part is written for this arm: it
+assumes the Panda's 14 collision shapes and these speed limits.
 
 ## Who wrote it
 
 GPT-6.3 Astra wrote both planners in long unattended sessions with only a task description and the simulator
 ([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then changed the long one: six searches that share what
-they find, and step 4. In the short one Claude changed two numbers, the time limit and the number of searches.
+they find, and step 4. In the short one Claude changed the time limit and the number of searches, and how it
+reacts when a search dies.
 The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/).
 
 ## What is where

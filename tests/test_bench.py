@@ -83,6 +83,12 @@ def test_a_target_counts_only_when_the_tool_stays(stop, wait, solved):
   assert result['solved'] == solved and len(result['missed']) == 1 - solved
 
 
+def test_a_planner_that_dies_silently_is_an_error(tmp_path):
+  (tmp_path / 'policy.py').write_text('import os\n\n\ndef plan(p):\n  os.kill(os.getpid(), 9)\n')
+  commands, _, error = arena.call_planner(tmp_path / 'policy.py', run.build('cuarms', 0), tmp_path)
+  assert commands is None and 'ended with' in error
+
+
 def test_baseline_accepts_a_repeated_last_time_stamp(tmp_path):
   start = json.loads((ROOT / 'bench/cuarms/cell.json').read_text())['start']
   times = np.array([0., .005, .01, .01])

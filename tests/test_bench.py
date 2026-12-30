@@ -37,6 +37,15 @@ def test_late_arm_causes_a_contact_that_is_reported(saved):
   assert hits > 0
 
 
+def test_arriving_home_at_speed_costs_the_braking_time():
+  """planner_short, episode 7: the last arm passes its home pose at 2.1 rad/s, three steps of braking instead of one."""
+  folder = ROOT / 'results/planner_short'
+  row = next(r for r in map(json.loads, open(folder / 'cuarms.jsonl')) if r['episode'] == 7)
+  now = arena.referee(run.build('cuarms', 7), np.load(run.tape_file(folder, 'cuarms', 7))['commands'])
+  assert now['makespan_s'] == pytest.approx(now['episode_s'] + .2)
+  assert row['makespan_s'] == now['makespan_s']
+
+
 def test_doing_nothing_solves_nothing():
   result = arena.referee(run.build('cuarms', 0), np.zeros((0, 8, 7), np.float32))
   assert result['solved'] == 0 and result['collisions'] == 0

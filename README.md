@@ -85,3 +85,9 @@ The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets wit
 | `bench/cuarms/` | targets and cell from cuArms, and the ten plans we got from it ([NVIDIA License](bench/cuarms/LICENSE): research only, no commercial use) |
 | `results/` | one row and the commands for every episode |
 | `reproduce/` | run cuArms yourself, or let an agent write a planner from the same task |
+
+## Licence
+
+Our code, results and texts: Apache-2.0 (`LICENSE`). Not covered by it: `env/` and `bench/sim/` are the RoboBallet release
+(code Apache-2.0, other material CC-BY-4.0, see `env/roboballet/LICENSE` and its README), and `bench/cuarms/` is NVIDIA's data, for
+research and evaluation only, no commercial use.

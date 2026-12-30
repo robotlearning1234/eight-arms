@@ -253,7 +253,7 @@ def call_planner(policy, env, folder, limit=LIMIT_S):
   error = None
   try:
     if p.wait(limit):
-      error = (folder / 'stderr.txt').read_text()[-1500:]
+      error = f"ended with {p.returncode} {(folder / 'stderr.txt').read_text()[-1500:]}"
   except subprocess.TimeoutExpired:
     error = f'over {limit:.0f} s'
   seconds = time.monotonic() - start

@@ -1,5 +1,6 @@
 import ctypes as ct
 import multiprocessing as mp
+import os
 import subprocess
 import sys
 import time
@@ -11,7 +12,9 @@ from scipy.spatial.transform import Rotation
 
 
 def plan(p):
-    start = time.monotonic()
+    # The caller's limit counts from the start of this process; on a busy machine loading alone can take 20 s.
+    born = int(Path('/proc/self/stat').read_text().rsplit(')')[-1].split()[19])/os.sysconf('SC_CLK_TCK')
+    start = time.monotonic() - max(0., time.clock_gettime(time.CLOCK_BOOTTIME) - born - 5)
     root = Path(mj.__file__).parent
     lib = Path('search.so').resolve()
     source = str(Path(__file__).with_name('search.cpp'))

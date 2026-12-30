@@ -82,6 +82,6 @@ The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets wit
 | `env/` | the complete RoboBallet MuJoCo environment with all meshes and test sets (Apache-2.0) |
 | `bench/sim/` | a light copy without display meshes, for speed; a test checks that contacts are the same |
 | `bench/view.py` | watch, film or export a cell |
-| `bench/cuarms/` | targets and cell from cuArms, and the ten plans we got from it (its own licence applies) |
+| `bench/cuarms/` | targets and cell from cuArms, and the ten plans we got from it ([NVIDIA License](bench/cuarms/LICENSE): research only, no commercial use) |
 | `results/` | one row and the commands for every episode |
 | `reproduce/` | run cuArms yourself, or let an agent write a planner from the same task |

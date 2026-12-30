@@ -42,10 +42,43 @@ def test_doing_nothing_solves_nothing():
   assert result['solved'] == 0 and result['collisions'] == 0
 
 
-def test_too_fast_commands_are_slowed_by_the_simulator(saved):
+def top_speed(env, commands):
+  """Referee the commands; return its row and the highest joint speed the simulator reached."""
+  speeds, step = [0.], env.step
+
+  def watch(action):
+    result = step(action)
+    speeds.append(float(np.abs(env._current_joint_velocities).max()))
+    return result
+
+  env.step = watch
+  return arena.referee(env, commands), max(speeds)
+
+
+def test_no_joint_moves_faster_than_the_limit(saved):
   row, commands = saved
-  result = arena.referee(run.build('cuarms', row['episode']), commands * 3)
-  assert result['solved'] < row['solved']
+  for tape in (commands, commands * 3):
+    env = run.build('cuarms', row['episode'])
+    assert top_speed(env, tape)[1] <= env._config.max_joint_velocity + 1e-5
+
+
+@pytest.mark.parametrize('stop, solved', [(True, 1), (False, 0)])
+def test_a_target_counts_only_when_the_tool_stays(stop, solved):
+  """One target on the way of a turning arm: braking there counts, flying past does not."""
+  import mujoco
+  env = arena.make_env(1, kind='lifted')
+  from roboballet.environments import target
+  p, model, data = arena.problem(env), env.world._model, env.world._data
+  tape = np.zeros((20, 8, 7), np.float32)
+  tape[:6, 0, 0] = [.8, 1.6, 2., 2., 1.6, .8] if stop else [.8, 1.6, 2., 2., 2., 2.]
+  here = 6 if stop else 4
+  data.qpos[p['qadr'][0][0]] += tape[:here, 0, 0].sum() * p['dt']
+  mujoco.mj_kinematics(model, data)
+  tip = p['tip'][0]
+  goal = target.TargetInfo(position=np.float32(data.site_xpos[tip]),
+                           rotation=np.float32(data.site_xmat[tip].reshape(3, 3)))
+  result = arena.referee(arena.make_env(1, kind='lifted', targets=[goal]), tape)
+  assert result['solved'] == solved and len(result['missed']) == 1 - solved
 
 
 def test_baseline_replay_matches_the_published_run():

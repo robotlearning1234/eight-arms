@@ -12,21 +12,30 @@ def rows(name, which):
   return [json.loads(line) for line in open(ROOT / f'results/{name}/{which}.jsonl')]
 
 
+def finish(name, which):
+  """Mean finish. The search never gives the same plan twice, so where repeats exist all of them count, not the saved one."""
+  file = ROOT / f'results/{name}_repeats.jsonl'
+  every = [r for r in map(json.loads, open(file)) if r['set'] == which] if file.exists() else rows(name, which)
+  by = {e: [r['makespan_s'] for r in every if r['episode'] == e] for e in {r['episode'] for r in every}}
+  return {e: sum(t) / len(t) for e, t in by.items()}
+
+
 def lines(folder):
   return sum(len(f.read_text().splitlines()) for f in (ROOT / folder).iterdir() if f.suffix in ('.py', '.cpp'))
 
 
 def table():
   theirs = {r['episode']: r for r in map(json.loads, open(ROOT / 'results/cuarms_baseline.jsonl'))}
-  out = ['| | lines | targets | mean finish | faster than cuArms | hidden cells: targets | mean finish |',
+  out = ['| | lines | targets | mean finish | faster than cuArms | validation cells: targets | mean finish |',
          '|---|---:|---:|---:|---:|---:|---:|']
   for name, label in (('planner', '**planner**'), ('planner_short', '**planner_short**')):
     a, b = rows(name, 'cuarms'), rows(name, 'cells')
+    ta, tb = finish(name, 'cuarms'), finish(name, 'cells')
     out.append(f"| {label} | {lines(name)} | {sum(r['solved'] for r in a)}/{sum(r['targets'] for r in a)} | "
-               f"{sum(r['makespan_s'] for r in a) / len(a):.2f} s | "
-               f"{sum(r['makespan_s'] < theirs[r['episode']]['makespan_s'] for r in a)} of {len(a)} | "
+               f"{sum(ta.values()) / len(ta):.2f} s | "
+               f"{sum(t < theirs[e]['makespan_s'] for e, t in ta.items())} of {len(a)} | "
                f"{sum(r['solved'] for r in b)}/{sum(r['targets'] for r in b)} | "
-               f"{sum(r['makespan_s'] for r in b) / len(b):.2f} s |")
+               f"{sum(tb.values()) / len(tb):.2f} s |")
   t = list(theirs.values())
   out.append(f"| cuArms (NVIDIA, GPU) | library | {sum(r['solved'] for r in t)}/{40 * len(t)} | "
              f"{sum(r['makespan_s'] for r in t) / len(t):.2f} s | | not run | |")
@@ -34,6 +43,10 @@ def table():
   touching = sum(r['collisions'] + r['fine_steps'] for r in every)
   out += ['', f'Contacts found in our {len(every)} saved plans: {touching}. Longest planning time: '
           f"{max(r['plan_s'] for r in every):.0f} s."]
+  again = [json.loads(line) for line in open(ROOT / 'results/planner_repeats.jsonl')]
+  bad = sum(r['collisions'] + r['fine_steps'] > 0 or not r['home'] or bool(r['error']) for r in again)
+  out += ['', f"Finish times of **planner** are means of {len(again) // 25} runs per episode, {len(again)} runs in all; runs with a "
+          f'contact, an error or an arm not home: {bad}.']
   return '\n'.join(out)
 
 

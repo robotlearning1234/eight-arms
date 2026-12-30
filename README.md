@@ -6,13 +6,15 @@ order and along which path, so that all of them finish early and none touches an
 No neural network. No training. No GPU. AI agents wrote the code by running it, watching it fail and changing it.
 
 <!-- table -->
-| | lines | targets | mean finish | faster than cuArms | hidden cells: targets | mean finish |
+| | lines | targets | mean finish | faster than cuArms | validation cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
-| **planner** | 1049 | 400/400 | 9.11 s | 10 of 10 | 440/484 | 10.82 s |
+| **planner** | 1256 | 400/400 | 8.27 s | 10 of 10 | 440/484 | 9.96 s |
 | **planner_short** | 229 | 400/400 | 12.90 s | 7 of 10 | 425/484 | 15.23 s |
 | cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
-Contacts found in our 50 saved plans: 0. Longest planning time: 37 s.
+Contacts found in our 50 saved plans: 0. Longest planning time: 39 s.
+
+Finish times of **planner** are means of 8 runs per episode, 200 runs in all; runs with a contact, an error or an arm not home: 0.
 <!-- /table -->
 
 Everything here is simulation. Nothing has been run on real arms.
@@ -29,7 +31,7 @@ make plan       # plan the ten benchmark episodes from scratch
 make view       # watch a plan in the complete MuJoCo environment (make video writes a file instead)
 ```
 
-Our plans were made in one pass, each on an idle 8-core cloud machine.
+The saved plans are the first of several passes, each run on 8 cloud cores. `results/planner_repeats.jsonl` has every run.
 
 `make verify` does not depend on how fast your computer is: the saved commands are replayed step by step.
 `make plan` does. The planner works against the clock (38 s, eight or more cores recommended), so a slower or busy
@@ -60,22 +62,26 @@ We used these twelve to choose between versions, so treat them as a validation s
 
 ## How it works
 
-1. Find several postures per target and arm, using the allowed tolerance.
-2. Connect them with short motions that touch nothing.
-3. Anneal who visits what, in which order.
-4. Slide every stop inside its tolerance towards the stops before and after it.
-5. Shift the start of each arm, or run its tour backwards, until no two arms meet.
-6. Replay the whole plan with the simulator's own rounding before returning it.
+1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
+2. Connect them with motions that touch nothing. Where the straight way is blocked, take any safe way and cut time out of it:
+   join two of its points directly, at the speeds the arm has there.
+3. Anneal who visits what, in which order. The best postures for an order come from an exact shortest path.
+4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.
+5. Improve the finished timetable: change one or two arms, fit them between the others again, keep it if the end comes earlier.
+6. Slide stops inside their tolerance towards the stops before and after them.
+7. Replay the whole plan with the simulator's own rounding before returning it.
 
-Six searches run side by side and share the postures, links and tours they find. The C++ part is written for this arm: it
-assumes the Panda's 14 collision shapes and these speed limits.
+Six searches run side by side as threads and share the postures, links and plans they find. They run in a child process
+that hands over every better plan at once, so a search that crashes or is late still leaves a plan. The C++ part is written
+for this arm: it assumes the Panda's 14 collision shapes, these speed limits and this tolerance. The planner also knows that the
+simulator drives every arm home by itself from 0.25 rad away once all targets are done, and plans its landing for that.
 
 ## Who wrote it
 
 GPT-6.3 Astra wrote both planners in long unattended sessions with only a task description and the simulator
-([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then changed the long one: six searches that share what
-they find, and step 4. In the short one Claude changed the time limit and the number of searches, and how it
-reacts when a search dies.
+([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then rewrote most of the long one's
+search, steps 2 to 6 above, and removed parts that made no difference when switched off. In the short one Claude changed the time
+limit, the number of searches and how it reacts when a search dies.
 The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/).
 
 ## What is where

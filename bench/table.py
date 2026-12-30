@@ -23,13 +23,13 @@ def table():
   for name, label in (('planner', '**planner**'), ('planner_short', '**planner_short**')):
     a, b = rows(name, 'cuarms'), rows(name, 'cells')
     out.append(f"| {label} | {lines(name)} | {sum(r['solved'] for r in a)}/{sum(r['targets'] for r in a)} | "
-               f"{sum(r['makespan_s'] for r in a) / len(a):.1f} s | "
+               f"{sum(r['makespan_s'] for r in a) / len(a):.2f} s | "
                f"{sum(r['makespan_s'] < theirs[r['episode']]['makespan_s'] for r in a)} of {len(a)} | "
                f"{sum(r['solved'] for r in b)}/{sum(r['targets'] for r in b)} | "
-               f"{sum(r['makespan_s'] for r in b) / len(b):.1f} s |")
+               f"{sum(r['makespan_s'] for r in b) / len(b):.2f} s |")
   t = list(theirs.values())
   out.append(f"| cuArms (NVIDIA, GPU) | library | {sum(r['solved'] for r in t)}/{40 * len(t)} | "
-             f"{sum(r['makespan_s'] for r in t) / len(t):.1f} s | | not run | |")
+             f"{sum(r['makespan_s'] for r in t) / len(t):.2f} s | | not run | |")
   every = [r for n in ('planner', 'planner_short') for s in ('cuarms', 'cells', 'four') for r in rows(n, s)]
   touching = sum(r['collisions'] + r['fine_steps'] for r in every)
   out += ['', f'Contacts found in our {len(every)} saved plans: {touching}. Longest planning time: '

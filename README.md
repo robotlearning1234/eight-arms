@@ -8,9 +8,9 @@ No neural network. No training. No GPU. AI agents wrote the code by running it, 
 <!-- table -->
 | | lines | targets | mean finish | faster than cuArms | hidden cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
-| **planner** | 1043 | 400/400 | 9.8 s | 10 of 10 | 440/484 | 12.0 s |
-| **planner_short** | 229 | 400/400 | 13.2 s | 6 of 10 | 425/484 | 15.2 s |
-| cuArms (NVIDIA, GPU) | library | 400/400 | 13.9 s | | not run | |
+| **planner** | 1043 | 400/400 | 9.85 s | 10 of 10 | 440/484 | 12.03 s |
+| **planner_short** | 229 | 400/400 | 13.21 s | 6 of 10 | 425/484 | 15.17 s |
+| cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
 Contacts found in our 50 saved plans: 0. Longest planning time: 39 s.
 <!-- /table -->

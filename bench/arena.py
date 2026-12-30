@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Multi-arm reaching cell: build a random episode, call a planner, score it in the unmodified simulator.
+"""Multi-arm reaching cell: build a random episode, call a planner, score it in the simulator.
 
   python arena.py policy.py --seeds 0-3 --jobs 2 [--out results.jsonl] [--save DIR]
 """
@@ -119,9 +119,17 @@ def make_env(seed, targets=None, kind=None, cached=True, arms=8):
     if 'start' in kind or kind in KINDS[4:]:
       randomize(env, planning_env, rng, 'rail' in kind or kind == 'moved-workpiece')
     env.kind = kind
+    limit_speed(env)
     return env
   finally:
     os.chdir(old)
+
+
+def limit_speed(env):
+  """The release limits acceleration only, and drives arms home at up to 2.5 rad/s. Hold every joint to its limit."""
+  import numpy as np
+  move, vmax = env._move_robots, env._config.max_joint_velocity
+  env._move_robots = lambda velocities: move(np.clip(velocities, -vmax, vmax))
 
 
 def move_workpiece(env, rng):
@@ -189,6 +197,24 @@ def between_steps(env, poses):
   return steps, round(-deepest * 1e3, 2)
 
 
+def stayed(env, poses, target, arm, step):
+  """True if the arm kept its tool on the target for the whole dwell after `step`; the simulator does not look."""
+  import mujoco
+  import numpy as np
+  m, live, score = env.world._model, env.world._data, env._planning_config.target_scoring_config
+  d, site = mujoco.MjData(m), m.site(f'{arm}/tool/tool_tip_site').id
+  d.mocap_pos[:], d.mocap_quat[:] = live.mocap_pos, live.mocap_quat
+  for a, b in zip(poses[step:step + env._dwell_steps], poses[step + 1:]):
+    for i in range(1, FINE + 1):
+      d.qpos[:] = a + (b - a) * i / FINE
+      mujoco.mj_kinematics(m, d)
+      turn = (np.trace(d.site_xmat[site].reshape(3, 3).T @ target.rotation) - 1) / 2
+      if (np.linalg.norm(d.site_xpos[site] - target.position) > score.distance_threshold + 1e-6
+          or turn < np.cos(score.angular_distance_threshold + 1e-5)):
+        return False
+  return True
+
+
 def problem(env):
   """Everything a planner may know, as plain data (the model travels as cell.mjb)."""
   import numpy as np
@@ -246,9 +272,8 @@ def referee(env, commands):
   """Play velocity commands through the simulator's own step(). Zero commands follow the tape."""
   import numpy as np
   home = np.asarray(env.joint_configurations()).copy()
-  last_motion = last_solve = 0
-  count = env.num_targets_done()
-  k = 0
+  last_motion = k = 0
+  solved = {i: 0 for i, s in enumerate(env.target_states()) if s.done}  # target: step
   poses = [env.world._data.qpos.copy()]
   while not env.terminal():
     action = commands[k].copy() if k < len(commands) else np.zeros((len(env._robots), 7), np.float32)
@@ -257,17 +282,20 @@ def referee(env, commands):
     k += 1
     if np.abs(env._current_joint_velocities).max() > 1e-6:
       last_motion = k
-    if env.num_targets_done() > count:
-      count, last_solve = env.num_targets_done(), k
+    for i, s in enumerate(env.target_states()):
+      if s.done:
+        solved.setdefault(i, k)
   dt = env._config.timestep_s
   states = env.target_states()
+  solved = {i: k for i, k in solved.items() if stayed(env, poses, env._targets[i][0], states[i].robot, k)}
+  last_solve = max(solved.values(), default=0)
   err = float(np.abs(np.asarray(env.joint_configurations()) - home).max())
   fine, depth = between_steps(env, poses)
-  return dict(solved=int(count), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
+  return dict(solved=len(solved), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
               home=err < 1e-3, home_error=err,
-              makespan_s=round(max(last_motion, last_solve + env._dwell_steps) * dt, 3),
+              makespan_s=round(max(last_motion, last_solve + env._dwell_steps if solved else 0) * dt, 3),
               last_solve_s=round(last_solve * dt, 3), episode_s=round(k * dt, 3),
-              missed=[i for i, s in enumerate(states) if not s.done])
+              missed=[i for i, s in enumerate(states) if i not in solved])
 
 
 def evaluate(policy, seed, save=None, targets=None, kind=None, cached=True, arms=8):

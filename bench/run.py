@@ -37,13 +37,14 @@ def cuarms_env(episode):
   from roboballet.environments import planning_env, target
   boxes = [planning_env.BoxInfo(spans=np.float32(b['size']), centroid=np.float32(b['pose'][:3]),
                                 rotation=np.float32(matrix(b['pose'][3:]))) for b in cell['workpiece']]
+  boxes_of = planning_env.decompose_obstacles
   original, arena.cell_boxes = arena.cell_boxes, lambda *_: setattr(
       planning_env, 'decompose_obstacles', lambda **_: list(boxes))
   try:
     env = arena.make_env(20000 + episode, kind='lifted', targets=[
         target.TargetInfo(position=np.float32(p[:3]), rotation=np.float32(matrix(p[3:]))) for p in poses])
   finally:
-    arena.cell_boxes = original
+    arena.cell_boxes, planning_env.decompose_obstacles = original, boxes_of
   start = np.float32(cell['start'])
   for arm in env._robots:
     env.world.SetJointValues(arm, start)
@@ -137,7 +138,7 @@ def main():
   p.add_argument('--planner', default=str(ROOT / 'planner'))
   p.add_argument('--name', default='mine', help='plan writes results/NAME')
   p.add_argument('--episodes', type=arena.seeds, help='only these, e.g. 0-2')
-  p.add_argument('--jobs', type=int, default=2, help='episodes at once; one planner uses up to 8 processes')
+  p.add_argument('--jobs', type=int, default=1, help='episodes at once; one planner uses six processes')
   p.add_argument('--plans', default=str(HERE / 'cuarms/plans'), help='baseline: folder with packed cuArms plans')
   a = p.parse_args()
   if a.action == 'baseline':

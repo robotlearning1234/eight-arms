@@ -11,6 +11,10 @@ Differences from the release:
   targets are. In the released file the targets float above the workpiece.
 - `environments/data_pb2.py` is generated from `data.proto`.
 
+The simulator code itself is unchanged. `../bench/arena.py` adds two rules the release does not enforce: no joint moves
+faster than 2.175 rad/s (the release limits only acceleration and parks arms at up to 2.5 rad/s), and a target counts only if
+the tool stays on it for the whole 0.5 s.
+
 `../bench/sim/` is a light copy for fast planning and checking: the same environment code, with the meshes that are only
 displayed taken out of the model files. `tests/test_env.py` checks that both report the same contacts and tool positions.
 Use the complete one anywhere with `ARENA_SIM=env`.

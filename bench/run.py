@@ -98,7 +98,7 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
   hold, reached = np.zeros((8, 40)), np.zeros(40, bool)
   for t in np.arange(0, times[-1] + 1e-9, .005):
     k = min(np.searchsorted(times, t, side='right'), len(times) - 1)
-    f = np.clip((t - times[k - 1]) / (times[k] - times[k - 1]), 0, 1)
+    f = np.clip((t - times[k - 1]) / max(times[k] - times[k - 1], 1e-9), 0, 1)
     for i, base in enumerate(theirs):
       arm = np.linalg.norm(bases - base, axis=1).argmin()
       d.qpos[p['qadr'][arm]] = paths[k - 1, i] * (1 - f) + paths[k, i] * f

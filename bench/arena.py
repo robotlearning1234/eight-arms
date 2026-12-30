@@ -201,6 +201,8 @@ def stayed(env, poses, target, arm, step):
   """True if the arm kept its tool on the target for the whole dwell after `step`; the simulator does not look."""
   import mujoco
   import numpy as np
+  if step + env._dwell_steps >= len(poses):
+    return False  # the episode ended first
   m, live, score = env.world._model, env.world._data, env._planning_config.target_scoring_config
   d, site = mujoco.MjData(m), m.site(f'{arm}/tool/tool_tip_site').id
   d.mocap_pos[:], d.mocap_quat[:] = live.mocap_pos, live.mocap_quat

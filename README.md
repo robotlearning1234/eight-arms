@@ -43,7 +43,8 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
   built on the cell of [RoboBallet](https://doi.org/10.1126/scirobotics.ads1204) (Science Robotics, 2025). A target
   counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. The referee checks this for both sides.
 - **cuArms was run by us**, seed 0, 16 schedules per episode, on an RTX PRO 6000. It minimises a mix of costs, not time
-  alone, and has a first plan after about a second. Our planner only chases time and always takes its 38 s.
+  alone. These ten plans took it 123 s of planning on average, 111 to 160 s. Its first plan, a much slower one, comes within
+  a second ([paper](https://arxiv.org/abs/2610.36250), Table II). Our planner only chases time and always takes its 38 s.
 - **Speed limits differ in cuArms' favour.** The referee holds our joints to 2.175 rad/s and 8 rad/s². cuArms' plans reach
   2.61 rad/s in the last three joints and are replayed as they are.
 - **Contact** is checked with the meshes at 20 points inside every 0.1 s step. The original simulator looks only at the

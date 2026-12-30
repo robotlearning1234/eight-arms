@@ -5,8 +5,8 @@ export PYTHONHASHSEED := 0
 
 .PHONY: setup check verify baseline plan plan-short view video
 setup:           ## Python 3.10 environment in .venv (needs uv, and g++ for the planner)
-	uv venv -q --python 3.10 .venv
-	uv pip install -q --python $(PY) -r requirements.txt
+	uv venv -q --allow-existing --python 3.10 .venv
+	uv pip install --require-hashes --python $(PY) -r requirements.txt
 check:           ## fast tests: checks catch planted contacts, saved plans replay (about a minute)
 	$(PY) -m pytest -q tests
 verify:          ## replay every saved plan and compare with the saved numbers

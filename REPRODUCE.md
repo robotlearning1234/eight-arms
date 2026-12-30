@@ -2,7 +2,7 @@
 
 | step | command | needs | time | what must come out |
 |---|---|---|---|---|
-| 1. environment | `make setup` | Linux, uv, g++ | minutes, 400 MB download | |
+| 1. environment | `make setup` | Linux, uv, g++ | a few minutes, about 250 MB to download | every package at its locked version and hash |
 | 2. the checks work | `make check` | | about 2 min | all tests pass |
 | 3. our results | `make verify` | | a few minutes | `every replay gives the saved result`, twice |
 | 4. cuArms' results | `make baseline` | | under a minute | 400/400, 13.89 s |

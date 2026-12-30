@@ -62,9 +62,9 @@ def test_no_joint_moves_faster_than_the_limit(saved):
     assert top_speed(env, tape)[1] <= env._config.max_joint_velocity + 1e-5
 
 
-@pytest.mark.parametrize('stop, solved', [(True, 1), (False, 0)])
-def test_a_target_counts_only_when_the_tool_stays(stop, solved):
-  """One target on the way of a turning arm: braking there counts, flying past does not."""
+@pytest.mark.parametrize('stop, wait, solved', [(True, 0, 1), (False, 0, 0), (True, 21, 0), (False, 26, 0)])
+def test_a_target_counts_only_when_the_tool_stays(stop, wait, solved):
+  """One target on the way of a turning arm: braking there counts, flying past or running out of time does not."""
   import mujoco
   env = arena.make_env(1, kind='lifted')
   from roboballet.environments import target
@@ -77,8 +77,18 @@ def test_a_target_counts_only_when_the_tool_stays(stop, solved):
   tip = p['tip'][0]
   goal = target.TargetInfo(position=np.float32(data.site_xpos[tip]),
                            rotation=np.float32(data.site_xmat[tip].reshape(3, 3)))
-  result = arena.referee(arena.make_env(1, kind='lifted', targets=[goal]), tape)
+  env = arena.make_env(1, kind='lifted', targets=[goal])
+  assert env._max_steps == 30
+  result = arena.referee(env, np.concatenate([np.zeros((wait, 8, 7), np.float32), tape]))
   assert result['solved'] == solved and len(result['missed']) == 1 - solved
+
+
+def test_baseline_accepts_a_repeated_last_time_stamp(tmp_path):
+  start = json.loads((ROOT / 'bench/cuarms/cell.json').read_text())['start']
+  times = np.array([0., .005, .01, .01])
+  np.savez(tmp_path / '0.npz', times=times, paths=np.tile(start, (4, 8, 1)))
+  with np.errstate(invalid='raise'):
+    assert run.baseline_one(0, tmp_path)['solved'] == 0
 
 
 def test_baseline_replay_matches_the_published_run():

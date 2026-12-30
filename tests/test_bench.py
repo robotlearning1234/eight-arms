@@ -116,3 +116,66 @@ def test_no_saved_row_has_a_contact(name):
   rows = [json.loads(line) for f in (ROOT / 'results' / name).glob('*.jsonl') for line in open(f)]
   assert len(rows) == 25
   assert all(r['collisions'] == r['fine_steps'] == 0 and r['home'] and not r['error'] for r in rows)
+
+
+def hurried(folder, change=lambda search: search):
+  """A copy of the planner that searches for 12 s instead of 36."""
+  policy = (ROOT / 'planner/policy.py').read_text()
+  limit = 'max(1., 36 - time.monotonic() + start)'
+  assert policy.count(limit) == 1
+  (folder / 'policy.py').write_text(policy.replace(limit, '12.'))
+  (folder / 'search.cpp').write_text(change((ROOT / 'planner/search.cpp').read_text()))
+  return folder / 'policy.py'
+
+
+@pytest.mark.parametrize('fault', ['abort();', 'while(true);'])
+def test_a_search_that_dies_or_hangs_still_leaves_a_plan(tmp_path, fault):
+  """Break every search 6 s in: the plans handed over until then must be used, and in time."""
+  here = '  explore();\n'
+
+  def broken(search):
+    assert search.count(here) == 1
+    return search.replace(here, here + f'  if(now()>beginTime+6){fault}\n')
+
+  env = run.build('cuarms', 0)
+  commands, seconds, error = arena.call_planner(hurried(tmp_path, broken), env, tmp_path, limit=50)
+  assert not error and seconds < 45
+  row = arena.referee(env, commands)
+  assert row['solved'] == 40 and row['home'] and row['collisions'] == row['fine_steps'] == 0
+
+
+@pytest.mark.parametrize('turn', [0., .16])
+def test_a_target_next_to_home_is_reached(tmp_path, turn):
+  """The simulator drives arms home from 0.25 rad away once all targets are done: that must not cut the last dwell short."""
+  import mujoco
+  env = arena.make_env(0, kind='lifted')
+  from roboballet.environments import target
+  p, m = arena.problem(env), env.world._model
+  d = mujoco.MjData(m)
+  d.mocap_pos[:], d.mocap_quat[:], d.qpos[:] = p['mocap_pos'], p['mocap_quat'], p['qpos']
+  d.qpos[p['qadr'][0][0]] += turn
+  mujoco.mj_kinematics(m, d)
+  env = arena.make_env(0, kind='lifted', targets=[target.TargetInfo(
+      position=np.float32(d.site_xpos[p['tip'][0]]), rotation=np.float32(d.site_xmat[p['tip'][0]].reshape(3, 3)))])
+  commands, _, error = arena.call_planner(hurried(tmp_path), env, tmp_path)
+  assert not error
+  row = arena.referee(env, commands)
+  assert row['solved'] == 1 and row['home'] and row['collisions'] == row['fine_steps'] == 0
+
+
+def test_a_better_plan_is_not_dropped_for_an_older_one(tmp_path, saved):
+  """The newest plan reaches 40 targets but promised 41; the one before it does nothing and promised nothing."""
+  row, commands = saved
+  env = run.build('cuarms', row['episode'])
+  tape = np.zeros((env._max_steps, 8, 7))
+  tape[:len(commands)] = commands
+  tape.tofile(tmp_path / 'tape')
+  (tmp_path / 'search.cpp').write_text(f'''#include <cstdio>
+extern "C" __attribute__((visibility("default"))) void search(void*, void*, void*, void*, double* tapes, int* count) {{
+  FILE* f = fopen("{tmp_path / 'tape'}", "rb");
+  count[2] = 41; count[0] = fread(tapes + {tape.size}, 8, {tape.size}, f) == {tape.size} ? 2 : 0;
+}}''')
+  (tmp_path / 'policy.py').write_text((ROOT / 'planner/policy.py').read_text())
+  commands, _, error = arena.call_planner(tmp_path / 'policy.py', env, tmp_path)
+  assert not error
+  assert arena.referee(env, commands)['solved'] == 40

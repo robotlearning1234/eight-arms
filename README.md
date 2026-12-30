@@ -8,11 +8,11 @@ No neural network. No training. No GPU. AI agents wrote the code by running it, 
 <!-- table -->
 | | lines | targets | mean finish | faster than cuArms | hidden cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
-| **planner** | 1043 | 400/400 | 9.85 s | 10 of 10 | 440/484 | 12.03 s |
-| **planner_short** | 229 | 400/400 | 13.21 s | 6 of 10 | 425/484 | 15.17 s |
+| **planner** | 1046 | 400/400 | 9.11 s | 10 of 10 | 440/484 | 10.82 s |
+| **planner_short** | 229 | 400/400 | 12.84 s | 7 of 10 | 425/484 | 15.23 s |
 | cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
-Contacts found in our 50 saved plans: 0. Longest planning time: 39 s.
+Contacts found in our 50 saved plans: 0. Longest planning time: 37 s.
 <!-- /table -->
 
 Everything here is simulation. Nothing has been run on real arms.
@@ -28,6 +28,8 @@ make baseline   # replay cuArms' own ten plans under the same checks
 make plan       # plan the ten benchmark episodes from scratch
 make view       # watch a plan in the complete MuJoCo environment (make video writes a file instead)
 ```
+
+Our plans were made in one pass, each on an idle 8-core cloud machine.
 
 `make verify` does not depend on how fast your computer is: the saved commands are replayed step by step.
 `make plan` does. The planner works against the clock (38 s, eight or more cores recommended), so a slower or busy

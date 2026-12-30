@@ -288,6 +288,9 @@ def referee(env, commands):
       if s.done:
         solved.setdefault(i, k)
   dt = env._config.timestep_s
+  # The simulator ends an episode as soon as every arm is at home, even one that is only passing. Add the steps it needs to
+  # stop, beyond the single one that ends every normal motion.
+  brake = max(0, int(np.ceil(np.abs(env._current_joint_velocities).max() / (env._config.max_joint_acceleration * dt) - 1e-3)) - 1)
   states = env.target_states()
   solved = {i: k for i, k in solved.items() if stayed(env, poses, env._targets[i][0], states[i].robot, k)}
   last_solve = max(solved.values(), default=0)
@@ -295,7 +298,7 @@ def referee(env, commands):
   fine, depth = between_steps(env, poses)
   return dict(solved=len(solved), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
               home=err < 1e-3, home_error=err,
-              makespan_s=round(max(last_motion, last_solve + env._dwell_steps if solved else 0) * dt, 3),
+              makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + brake) * dt, 3),
               last_solve_s=round(last_solve * dt, 3), episode_s=round(k * dt, 3),
               missed=[i for i, s in enumerate(states) if i not in solved])
 

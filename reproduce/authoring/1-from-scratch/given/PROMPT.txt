@@ -1,0 +1,5 @@
+Build, from scratch, a compact program that plans motions for the eight-arm cell in this directory, and iterate until it is as good as you can make it. Do the experiments yourself.
+
+Read TASK.md first and follow it strictly. All experience must come from your own interaction with the given simulator. Which method to use is entirely your choice. Look at why individual targets are missed and why the last arm finishes late; change the program accordingly; keep what measurably helps on fresh development seeds and discard what does not. Start with something simple that runs end to end, then improve it. Freeze a working version in freeze/ early and replace it whenever a better one is confirmed, so that a valid submission always exists.
+
+The official test is done by an independent judge after you stop. You get no feedback from it. Do not stop at the first version that works: stop when several different ideas in a row have failed to improve the result. Then try to make the program shorter without losing performance, and finish with the report in freeze/README.md.

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Print the README table from results/; --write puts it into the README, --check compares."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+START, END = '<!-- table -->', '<!-- /table -->'
+
+
+def rows(name, which):
+  return [json.loads(line) for line in open(ROOT / f'results/{name}/{which}.jsonl')]
+
+
+def lines(folder):
+  return sum(len(f.read_text().splitlines()) for f in (ROOT / folder).iterdir() if f.suffix in ('.py', '.cpp'))
+
+
+def table():
+  theirs = {r['episode']: r for r in map(json.loads, open(ROOT / 'results/cuarms_baseline.jsonl'))}
+  out = ['| | lines | targets | mean finish | faster than cuArms | hidden cells: targets | mean finish |',
+         '|---|---:|---:|---:|---:|---:|---:|']
+  for name, label in (('planner', '**planner**'), ('planner_short', '**planner_short**')):
+    a, b = rows(name, 'cuarms'), rows(name, 'cells')
+    out.append(f"| {label} | {lines(name)} | {sum(r['solved'] for r in a)}/{sum(r['targets'] for r in a)} | "
+               f"{sum(r['makespan_s'] for r in a) / len(a):.1f} s | "
+               f"{sum(r['makespan_s'] < theirs[r['episode']]['makespan_s'] for r in a)} of {len(a)} | "
+               f"{sum(r['solved'] for r in b)}/{sum(r['targets'] for r in b)} | "
+               f"{sum(r['makespan_s'] for r in b) / len(b):.1f} s |")
+  t = list(theirs.values())
+  out.append(f"| cuArms (NVIDIA, GPU) | library | {sum(r['solved'] for r in t)}/{40 * len(t)} | "
+             f"{sum(r['makespan_s'] for r in t) / len(t):.1f} s | | not run | |")
+  every = [r for n in ('planner', 'planner_short') for s in ('cuarms', 'cells', 'four') for r in rows(n, s)]
+  touching = sum(r['collisions'] + r['fine_steps'] for r in every)
+  out += ['', f'Contacts found in our {len(every)} saved plans: {touching}. Longest planning time: '
+          f"{max(r['plan_s'] for r in every):.0f} s."]
+  return '\n'.join(out)
+
+
+def main():
+  readme = ROOT / 'README.md'
+  text, new = readme.read_text(), f'{START}\n{table()}\n{END}'
+  if '--write' in sys.argv:
+    a, b = (text.index('@@TABLE@@'),) * 2 if '@@TABLE@@' in text else (text.index(START), text.index(END))
+    readme.write_text(text[:a] + new + text[b + len('@@TABLE@@' if '@@TABLE@@' in text else END):])
+  elif '--check' in sys.argv:
+    sys.exit(0 if new in text else 'README table differs from results/')
+  else:
+    print(table())
+
+
+if __name__ == '__main__':
+  main()

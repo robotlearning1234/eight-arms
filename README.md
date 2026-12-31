@@ -25,7 +25,7 @@ Linux, `uv` and `g++`. No GPU.
 
 ```bash
 make setup      # Python 3.10 environment in .venv
-make verify     # replay every saved plan in the simulator; all numbers must come out the same
+make verify     # replay every saved plan: targets, contacts, home and finish time must come out the same
 make baseline   # replay cuArms' own ten plans under the same checks
 make plan       # plan the ten benchmark episodes from scratch
 make view       # watch a plan in the complete MuJoCo environment (make video writes a file instead)

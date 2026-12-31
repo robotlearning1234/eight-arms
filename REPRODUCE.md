@@ -17,7 +17,7 @@ are as recorded on our machines. Step 2 also runs the planner itself for a short
 
 Step 6 and 7 are not: the planner searches until its time is up, so results move with the speed and load of the
 machine. Contacts must still be zero and every arm must return home; `bench/run.py` ends with an error otherwise.
-Step 8 is cuArms' own anytime search and moves for the same reason. Step 9 is an AI session and never repeats.
+Step 8 is cuArms' own anytime search and moves for the same reason. Step 9 is an AI session: expect another program each time.
 
 The complete MuJoCo environment is in `env/`. In Python, started with
 `PYTHONHASHSEED=0` (the simulator draws targets in the order of a Python set, so another hash seed gives another
@@ -33,4 +33,4 @@ env.step(np.zeros((len(env._robots), 7), np.float32))     # joint velocities, on
 model, data = env.world._model, env.world._data           # plain MuJoCo from here
 ```
 
-`.venv/bin/python bench/view.py cuarms 0 --export cell.mjb` saves the compiled model, which any MuJoCo 3.3.4 can load.
+`.venv/bin/python bench/view.py cuarms 0 --export cell.mjb` saves the compiled model, tested with the MuJoCo 3.3.4 that `make setup` installs.

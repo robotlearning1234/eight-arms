@@ -95,7 +95,7 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
   theirs = [b[:3] for b in json.loads((HERE / 'cuarms/cell.json').read_text())['bases']]
   d.mocap_pos[:], d.mocap_quat[:], d.qpos[:] = p['mocap_pos'], p['mocap_quat'], p['qpos']
   touching, depth = set(), 0.
-  hold, reached = np.zeros((8, 40)), np.zeros(40, bool)
+  hold, reached = np.full((8, 40), -.001), np.zeros(40, bool)  # seconds since the first sample on the target
   for t in np.arange(0, times[-1] + 1e-9, .001):
     k = min(np.searchsorted(times, t, side='right'), len(times) - 1)
     f = np.clip((t - times[k - 1]) / max(times[k] - times[k - 1], 1e-9), 0, 1)
@@ -110,9 +110,9 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
       depth = min(depth, worst)
     near = np.linalg.norm(d.site_xpos[p['tip'], None] - p['target_pos'], axis=2) < p['pos_tol']
     turn = np.einsum('aij,tij->at', d.site_xmat[p['tip']].reshape(8, 3, 3), p['target_rot'])
-    hold = np.where(near & (turn > 1 + 2 * np.cos(p['ang_tol'])), hold + .001, 0)
+    hold = np.where(near & (turn > 1 + 2 * np.cos(p['ang_tol'])), hold + .001, -.001)
     reached |= (hold >= .4995).any(0)
-  return dict(episode=episode, solved=int(reached.sum()), makespan_s=round(float(times[-1]), 2),
+  return dict(episode=episode, solved=int(reached.sum()), home=bool(np.abs(paths[-1] - paths[0]).max() < 1e-3), makespan_s=round(float(times[-1]), 2),
               steps_with_contact=len(touching), deepest_mm=round(-depth * 1e3, 2))
 
 
@@ -146,8 +146,13 @@ def main():
     for r in rows:
       print(json.dumps(r))
     print(f"cuArms: solved {sum(r['solved'] for r in rows)}/{40 * len(rows)}, "
-          f"mean makespan {sum(r['makespan_s'] for r in rows) / len(rows):.2f} s")
-    return 0
+          f"home {sum(r['home'] for r in rows)}/{len(rows)}, mean makespan {sum(r['makespan_s'] for r in rows) / len(rows):.2f} s")
+    if a.plans != p.get_default('plans'):
+      return 0
+    saved = {r['episode']: r for r in map(json.loads, open(ROOT / 'results/cuarms_baseline.jsonl'))}
+    wrong = [r['episode'] for r in rows if r != saved[r['episode']]]
+    print('every replay gives the saved result' if not wrong else f'episodes {wrong} differ from results/cuarms_baseline.jsonl')
+    return int(bool(wrong))
   if a.action == 'plan':
     folder, rows = ROOT / 'results' / a.name, []
     for r in each(a.jobs, plan_one, [(a.planner, a.what, e, folder) for e in a.episodes or SETS[a.what]]):

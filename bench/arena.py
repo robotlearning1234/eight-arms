@@ -271,16 +271,17 @@ def call_planner(policy, env, folder, limit=LIMIT_S):
 
 
 def settle(q, v, home, vmax, amax, dt):
-  """The simulator ends an episode as soon as every arm is at home, even one that is only passing at speed. How many more steps
-  under its limits until all are there and slow enough to stop in the next step? 0 if they never came home."""
+  """The simulator ends an episode as soon as every arm is at home, even one that is only passing at speed. The further
+  poses, one per step under its limits, until all are there and slow enough to stop in the next step; none if they never came home."""
   import numpy as np
-  q, v, steps = np.asarray(q, float), np.asarray(v, float), 0
+  q, v, way = np.asarray(q, float), np.asarray(v, float), []
   if np.abs(q - home).max() > 1e-3:
-    return 0
+    return way
   while np.abs(q - home).max() > 1e-3 or np.abs(v).max() > amax * dt * 1.001:
     v = np.clip(np.clip((home - q) / dt, -vmax, vmax), v - amax * dt, v + amax * dt)
-    q, steps = q + v * dt, steps + 1
-  return steps
+    q = q + v * dt
+    way.append(q)
+  return way
 
 
 def referee(env, commands):
@@ -302,15 +303,19 @@ def referee(env, commands):
         solved.setdefault(i, k)
   dt = env._config.timestep_s
   c = env._config
-  extra = settle(env.joint_configurations(), env._current_joint_velocities, home, c.max_joint_velocity, c.max_joint_acceleration, dt)
+  way = settle(env.joint_configurations(), env._current_joint_velocities, home, c.max_joint_velocity, c.max_joint_acceleration, dt)
   states = env.target_states()
   solved = {i: k for i, k in solved.items() if stayed(env, poses, env._targets[i][0], states[i].robot, k)}
   last_solve = max(solved.values(), default=0)
   err = float(np.abs(np.asarray(env.joint_configurations()) - home).max())
+  joints = problem(env)['qadr']
+  for q in way:
+    poses.append(poses[-1].copy())
+    poses[-1][joints] = q
   fine, depth = between_steps(env, poses)
   return dict(solved=len(solved), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
               home=err < 1e-3, home_error=err,
-              makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + extra) * dt, 3),
+              makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + len(way)) * dt, 3),
               last_solve_s=round(last_solve * dt, 3), episode_s=round(k * dt, 3),
               missed=[i for i, s in enumerate(states) if i not in solved])
 

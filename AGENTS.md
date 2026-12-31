@@ -2,7 +2,7 @@
 
 Release repo: planner, benchmark and saved plans. Read `README.md` first.
 
-- Check: `make check` (about a minute). Before a release: `make verify` and `make baseline`.
+- Check: `make check` (two to five minutes). Before a release: `make verify` and `make baseline`.
 - Every number in `README.md` comes from `results/`; `python bench/table.py` prints the table and
   `python bench/table.py --check` fails when the README differs.
 - A planner change needs new results: `python bench/run.py plan SET --planner planner --name planner` for all three

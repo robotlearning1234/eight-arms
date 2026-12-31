@@ -3,7 +3,7 @@
 | step | command | needs | time | what must come out |
 |---|---|---|---|---|
 | 1. environment | `make setup` | Linux, uv, g++ | a few minutes, about 250 MB to download | every package at its locked version and hash |
-| 2. the checks work | `make check` | | 2 to 5 min | all tests pass |
+| 2. the checks work | `make check` | | 3 to 8 min | all tests pass |
 | 3. our results | `make verify` | | 1 to 2 min | `every replay gives the saved result`, twice |
 | 4. cuArms' results | `make baseline` | | seconds | 400/400, 13.89 s, `every replay gives the saved result` |
 | 5. the table | `.venv/bin/python bench/table.py --check` | | seconds | no output |

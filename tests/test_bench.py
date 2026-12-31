@@ -257,6 +257,16 @@ def test_a_plan_that_ends_at_speed_is_rejected(tmp_path, name):
   assert commands is None and 'no plan passed' in error
 
 
+@pytest.mark.parametrize('name', ['planner', 'planner_short'])
+def test_rounding_at_home_is_rest(tmp_path, name):
+  """Cell 9010 starts where 32-bit joint angles cannot be: the simulator keeps correcting by a millionth of a radian."""
+  env = run.build('cells', 9010)
+  good = np.load(run.tape_file(ROOT / 'results' / name, 'cells', 9010))['commands']
+  commands, _, error = last_check(tmp_path, name, env, [good])
+  assert not error
+  assert arena.referee(env, commands)['solved'] == 27
+
+
 @pytest.mark.parametrize('name, late', [('planner', 'start + 52'), ('planner_short', 'start += 15')])
 def test_a_last_check_without_time_is_an_error(tmp_path, name, late):
   """It must neither return an unchecked plan nor an empty one."""

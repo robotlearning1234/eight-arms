@@ -176,8 +176,8 @@ def test_a_search_that_dies_or_hangs_still_leaves_a_plan(tmp_path, fault):
   assert row['solved'] == 40 and row['home'] and row['collisions'] == row['fine_steps'] == 0
 
 
-@pytest.mark.parametrize('turn', [0., .16])
-def test_a_target_next_to_home_is_reached(tmp_path, turn):
+@pytest.mark.parametrize('name, turn', [('planner', 0.), ('planner', .16), ('planner_short', 0.), ('planner_short', .16)])
+def test_a_target_next_to_home_is_reached(tmp_path, name, turn):
   """The simulator drives arms home from 0.25 rad away once all targets are done: that must not cut the last dwell short."""
   import mujoco
   env = arena.make_env(0, kind='lifted')
@@ -189,7 +189,8 @@ def test_a_target_next_to_home_is_reached(tmp_path, turn):
   mujoco.mj_kinematics(m, d)
   env = arena.make_env(0, kind='lifted', targets=[target.TargetInfo(
       position=np.float32(d.site_xpos[p['tip'][0]]), rotation=np.float32(d.site_xmat[p['tip'][0]].reshape(3, 3)))])
-  commands, _, error = arena.call_planner(hurried(tmp_path), env, tmp_path)
+  policy = hurried(tmp_path) if name == 'planner' else ROOT / name / 'policy.py'
+  commands, _, error = arena.call_planner(policy, env, tmp_path)
   assert not error
   row = arena.referee(env, commands)
   assert row['solved'] == 1 and row['home'] and row['collisions'] == row['fine_steps'] == 0
@@ -241,6 +242,36 @@ def test_a_contact_between_coarse_looks_is_rejected(tmp_path, name):
   assert row['solved'] == 40 and row['fine_steps'] == 0
   _, _, error = last_check(tmp_path, name, env, [bad])
   assert error and 'no plan passed' in error
+
+
+def test_the_last_look_of_the_short_planner_is_what_rejects(tmp_path):
+  """Its 2 mm margin already stops the plan above. Without the margin only the look at every 1 ms is left, and without that nothing."""
+  env = run.build('cuarms', 2)
+  bad = np.load(ROOT / 'tests/data/touches_between_looks.npz')['commands']
+  margin, look = 'm.geom_margin[moving] = .002', 'if clear(p.qadr,plans[key][1],100,.0001):'
+
+  def no_margin(policy):
+    assert policy.count(margin) == policy.count(look) == 1
+    return policy.replace(margin, 'm.geom_margin[moving] = 0')
+
+  _, _, error = last_check(tmp_path, 'planner_short', env, [bad], no_margin)
+  assert error and 'no plan passed' in error
+  commands, _, error = last_check(tmp_path, 'planner_short', env, [bad], lambda policy: no_margin(policy).replace(look, 'if True:'))
+  assert not error
+  assert arena.referee(env, commands)['fine_steps'] > 0
+
+
+@pytest.mark.parametrize('name', ['planner', 'planner_short'])
+@pytest.mark.parametrize('case', ['touch', 'speed', 'idle'])
+def test_the_last_check_parks_exactly_when_the_simulator_does(tmp_path, name, case):
+  """One arm stops a hair more than 0.25 rad from home, so the simulator does not take it home; rounded to 32 bits it is a hair less."""
+  tape = np.load(ROOT / 'tests/data/at_the_parking_limit.npz')[case]
+  row = arena.referee(run.build('cells', 9010), tape)
+  assert row['solved'] == 27 and row['collisions'] == 0
+  assert (row['fine_steps'], row['home'], row['makespan_s'] > 29) == {
+      'touch': (1, True, False), 'speed': (0, True, True), 'idle': (0, False, False)}[case]
+  commands, _, error = last_check(tmp_path, name, run.build('cells', 9010), [tape])
+  assert commands is None and 'no plan passed' in error
 
 
 def test_a_contact_while_settling_is_reported():

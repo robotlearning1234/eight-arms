@@ -52,7 +52,7 @@ def plan(p):
     best = [(tapes[k % PLANS].astype('f'), count[1 + k % PLANS]) for k in range(count[0] - 1, max(-1, count[0] - PLANS), -1)]
 
     # Play a tape as the simulator does: float32, limits, dwell, automatic parking. Returns how many targets were reached
-    # and held for the whole dwell, or -1 if anything touches at 20 poses in every step or an arm does not end at home.
+    # and held for the whole dwell, or -1 if anything touches at 100 poses in every step or an arm does not end at home.
     home = p.qpos[p.qadr]
     lower, upper, pos = p.lower.astype('f'), p.upper.astype('f'), p.target_pos.astype('f')
 
@@ -68,8 +68,8 @@ def plan(p):
                 c[near] = (home[near] - q[near])/p.dt
             v = np.clip(np.clip(c, -p.vmax, p.vmax), v - p.dt*p.amax, v + p.dt*p.amax)
             new = np.clip(q.astype('f') + p.dt*v, lower, upper)
-            for i in range(1, 21):
-                d.qpos[p.qadr] = q + (new.astype(float) - q)*i/20 if i < 20 else new
+            for i in range(1, 101):
+                d.qpos[p.qadr] = q + (new.astype(float) - q)*i/100 if i < 100 else new
                 mj.mj_kinematics(m, d)
                 mj.mj_collision(m, d)
                 if (d.contact.dist <= 0).any():

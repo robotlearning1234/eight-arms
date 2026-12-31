@@ -6,7 +6,7 @@
 | `2-repair` | that program and a stricter task: 20 contact checks inside every step, six kinds of cell | 866 lines, no contact found on 60 fresh episodes | GPT-6.3 Astra |
 | `3-short` | three earlier programs, long, middle and short | 229 lines of Python | GPT-6.3 Astra |
 | `../../planner` | result of stage 2 | shortcuts at speed, waiting at stops, local search on the finished timetable; six searches share what they find | Claude |
-| `../../planner_short` | result of stage 3 | 6 searches instead of 3; hard stop at 38 s instead of 25 s, the search itself still ends after 24 s; survives a dead search | Claude |
+| `../../planner_short` | result of stage 3 | 6 searches instead of 3; hard stop at 38 s instead of 25 s, the search itself still ends after 24 s; survives a dead search; aims for 2 mm distance; looks for contact every millisecond before it returns a plan | Claude |
 
 Each stage has the exact task and prompt in `given/`, and the program and the agent's own log in `result/`.
 See the last step: `diff -u 2-repair/result/search.cpp ../../planner/search.cpp`.

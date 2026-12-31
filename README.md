@@ -8,13 +8,13 @@ No neural network. No training. No GPU. AI agents wrote the code by running it, 
 <!-- table -->
 | | lines | targets | mean finish | faster than cuArms | validation cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
-| **planner** | 1250 | 400/400 | 8.29 s | 10 of 10 | 435/484 | 9.79 s |
-| **planner_short** | 236 | 400/400 | 13.55 s | 6 of 10 | 424/484 | 18.31 s |
+| **planner** | 1250 | 400/400 | 8.28 s | 10 of 10 | 435/484 | 9.71 s |
+| **planner_short** | 241 | 400/400 | 13.58 s | 5 of 10 | 426/484 | 18.32 s |
 | cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
 Contacts found in our 50 saved plans: 0.
 
-Finish times are robot motion only, without the planning before it. For our planners they are means of 8 runs per episode, 200 runs of each planner; runs with a contact, an error or an arm not home: 0. Longest planning time: 41 s.
+Finish times are robot motion only, without the planning before it. For our planners they are means of 8 runs per episode, 200 runs of each planner; runs with a contact, an error or an arm not home: 0. Longest planning time: 45 s.
 <!-- /table -->
 
 Everything here is simulation. Nothing has been run on real arms.
@@ -35,7 +35,7 @@ The saved plans are the first of several passes, each run on 8 cloud cores. `res
 `results/planner_short_repeats.jsonl` have the numbers of every pass, the commands are saved for the first one.
 
 `make verify` does not depend on how fast your computer is: the saved commands are replayed step by step.
-`make plan` does. The planner works against the clock (about 37 s, eight or more cores recommended), so a slower or busy
+`make plan` does. The planner works against the clock (about 38 s, eight or more cores recommended), so a slower or busy
 machine gives somewhat longer plans.
 
 Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One of your own: `.venv/bin/python bench/run.py plan cells --planner planner --name mine --episodes 100-105`
@@ -50,7 +50,7 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
 - **cuArms was run by us**, seed 0, 16 schedules per episode, on an RTX PRO 6000. It minimises a mix of costs, not time
   alone. These ten plans took it 123 s of planning on average, 111 to 160 s. The paper gives 0.87 s for its first plan, a much slower
   one, after 1.74 s of preparation that can be reused (medians, [Table II](https://arxiv.org/abs/2610.36250)). Our planner wants every target
-  first, then an early finish, and takes about 37 s.
+  first, then an early finish, and takes about 38 s.
 - **Speed limits differ in cuArms' favour.** The referee holds our joints to 2.175 rad/s and 8 rad/s². cuArms' plans reach
   2.61 rad/s in the last three joints and are replayed as they are.
 - **Contact** is checked with the meshes every millisecond, for both sides. The original simulator looks only at the
@@ -62,19 +62,19 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
 `cells` are twelve generated problems the agents never saw while writing the code: the benchmark workpiece, moved and
 tilted workpieces, 30 random boxes, random start postures and shifted bases. Not every target there can be reached.
 We used these twelve to choose between versions, so treat them as a validation set.
-The long planner reached 435 targets in every pass, the short one 423 to 426.
+The long planner reached 435 targets in every pass, the short one 426.
 
 ## How it works
 
 1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
 2. Connect them with motions that aim for 2 mm distance to everything. The search looks every 5 ms, so between two looks the gap can be
-   smaller (1.7 mm is the smallest found in the saved plans), and it accepts less where arms start closer. Where the straight way is blocked, take any safe way and cut time out of it:
+   smaller (1.06 mm is the smallest found in the saved plans), and it accepts less where arms start closer. Where the straight way is blocked, take any safe way and cut time out of it:
    join two of its points directly, at the speeds the arm has there.
 3. Anneal who visits what, in which order. For a given order, a shortest path picks the best of the postures found.
 4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.
 5. Improve the finished timetable: change one or two arms, fit them between the others again, keep it if the end comes earlier.
 6. Slide stops inside their tolerance towards the stops before and after them.
-7. Replay the whole plan with the simulator's own rounding before returning it.
+7. Replay the whole plan with the simulator's own rounding and look for contact every millisecond before returning it.
 
 Six searches run side by side as threads and share the postures, links and plans they find. They run in a child process
 that hands over every better plan at once, so a search that crashes or is late after its first plan still leaves one. The C++ part is written
@@ -88,7 +88,7 @@ A project by [@CongWangAI](https://x.com/CongWangAI).
 GPT-6.3 Astra wrote the first planner from a task description and the simulator, then repaired it under a stricter task. In another
 session it wrote the short one, starting from three earlier programs ([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then rewrote most of the long one's
 search, steps 2 to 6 above, and removed parts that made no difference when switched off. In the short one Claude changed the time
-limit, the number of searches, how it reacts when a search dies, and the distance it keeps.
+limit, the number of searches, how it reacts when a search dies, the distance it keeps and its last check for contact.
 The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/).
 
 ## What is where

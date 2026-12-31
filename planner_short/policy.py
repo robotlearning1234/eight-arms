@@ -8,7 +8,7 @@ from scipy.spatial.transform import Rotation
 
 def plan(p):
     start = monotonic()
-    m, home, dt, dwell = p.model, p.home, p.dt, p.dwell_steps
+    m, home, dt, dwell = p.model, p.qpos[p.qadr], p.dt, p.dwell_steps
     n, goals = len(home), len(p.target_pos)
     rng, draw = np.random.default_rng(17), random.Random(17)
     d = mj.MjData(m)
@@ -81,8 +81,8 @@ def plan(p):
         nonlocal best, rank
         commands = (np.diff(tape, axis=0)/dt).astype('f')
         left = np.ones(goals, bool)
-        hold, v = np.zeros(n, int), np.zeros_like(home, 'f')
-        track = [p.qpos[p.qadr]]
+        hold, at, lost, v = np.zeros(n, int), np.zeros(n, int), set(), np.zeros_like(home, 'f')
+        track = [home]
         for k, cmd in enumerate(commands.copy(), 1):
             q = track[-1]
             cmd[hold > 0] = 0
@@ -92,15 +92,16 @@ def plan(p):
             v = np.clip(np.clip(cmd,-p.vmax,p.vmax), v-p.amax*dt, v+p.amax*dt)
             q = np.clip(q.astype('f') + dt*v, p.lower.astype('f'), p.upper.astype('f'))
             if hit(p.qadr,q): return
+            lost.update(at[(hold>=0) & (abs(q-track[-1]).max(1)>1e-6)]) # Moved during its dwell.
             track.append(q.astype(float))
             delta = d.site_xpos[p.tip].astype('f') - p.target_pos[:, None].astype('f')
             for t, a in zip(*np.where((np.linalg.norm(delta, axis=2) < p.pos_tol) & left[:,None])):
                 tip = Rotation.from_matrix(d.site_xmat[p.tip[a]].reshape(3,3).astype('f'))
                 if hold[a] <= 0 and left[t] and (tip.inv()*Rotation.from_matrix(
                         p.target_rot[t])).magnitude() < p.ang_tol:
-                    left[t], hold[a] = False, dwell
+                    left[t], hold[a], at[a] = False, dwell, t
             if k >= end and abs(v).max()<1e-3 and hold.max() <= 0: break
-        score = goals-left.sum(), -k
+        score = goals-left.sum()-len(lost), -k
         if score>rank and abs(q-home).max()<.0009>abs(v).max() and clear(p.qadr,np.array(track)):
             best, rank = (commands,np.array(track)), score
     # Bend within a rest-to-rest velocity envelope.

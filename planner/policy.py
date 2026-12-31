@@ -52,7 +52,8 @@ def plan(p):
     best = [(tapes[k % PLANS].astype('f'), count[1 + k % PLANS]) for k in range(count[0] - 1, max(-1, count[0] - PLANS), -1)]
 
     # Play a tape as the simulator does: float32, limits, dwell, automatic parking. Returns how many targets were reached
-    # and held for the whole dwell, or -1 if anything touches at 100 poses in every step or an arm does not end at home.
+    # and held for the whole dwell, or -1 if anything touches at 100 poses in every step, an arm does not end at rest at home
+    # or the time is up.
     home = p.qpos[p.qadr]
     lower, upper, pos = p.lower.astype('f'), p.upper.astype('f'), p.target_pos.astype('f')
 
@@ -61,6 +62,8 @@ def plan(p):
         left, dwell, at, lost = np.ones(goals, bool), np.zeros(arms, int), np.zeros(arms, int), set()
         last = np.flatnonzero(tape.any((1, 2))).max(initial=0)
         for k, c in enumerate(tape.copy()):
+            if time.monotonic() > start + 52:
+                return -1
             c[dwell > 0] = 0
             dwell -= 1
             if not left.any():
@@ -85,7 +88,7 @@ def plan(p):
             if k >= last and not v.any() and dwell.max() <= 0:
                 break
         lost.update(at[dwell > 0])
-        return (~left).sum() - len(lost) if abs(q - home).max() < .0009 else -1
+        return (~left).sum() - len(lost) if abs(q - home).max() < .0009 and not v.any() else -1
 
     # Once all targets are done the simulator drives every arm within 0.25 rad of home itself, too fast to stop there.
     # Enter that box with exactly two steps to go, and it lands.
@@ -103,9 +106,11 @@ def plan(p):
     most, answer = 0, np.zeros(tapes.shape[1:], 'f')
     for tape, wanted in best:
         for t in (land(tape), tape):
-            reached = safe(t) if time.monotonic() < start + 48 else -1
+            reached = safe(t)
             if reached > most:
                 most, answer = reached, t
             if most >= wanted:
                 return answer
+    if not most:
+        raise RuntimeError('no plan passed the last check')
     return answer

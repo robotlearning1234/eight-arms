@@ -101,7 +101,7 @@ def plan(p):
                     left[t], hold[a] = False, dwell
             if k >= end and not v.any() and hold.max() <= 0: break
         score = goals-left.sum(), -k
-        if score>rank and abs(q-home).max()<.0009 and clear(p.qadr,np.array(track)):
+        if score>rank and abs(q-home).max()<.0009 and not v.any() and clear(p.qadr,np.array(track)):
             best, rank = (commands,np.array(track)), score
     # Bend within a rest-to-rest velocity envelope.
     step = np.arange(1, 55)
@@ -233,9 +233,9 @@ def plan(p):
             else:
                 test(tape,end)
                 yield rank,best
-    # Of the plans found, return the best one without contact at 1 ms.
-    plans = [*parallel(optimize),(rank,best)]
+    # Of the plans found, return the best one without contact at 1 ms. Out of time is an error.
+    plans = {(r,b[0].tobytes()): b for r,b in [(rank,best),*parallel(optimize)] if r[0]>0}
     start += 15
-    for _, (commands,track) in sorted(plans,key=lambda x:x[0],reverse=True):
-        if clear(p.qadr,track,100,.0001): return commands
-    return np.zeros_like(commands)
+    for key in sorted(plans,reverse=True):
+        if clear(p.qadr,plans[key][1],100,.0001): return plans[key][0]
+    raise RuntimeError('no plan passed the last check')

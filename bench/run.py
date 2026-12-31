@@ -85,7 +85,7 @@ def verify_one(row, folder):
 
 
 def baseline_one(episode, plans=HERE / 'cuarms/plans'):
-  """Replay a cuArms plan on its own time stamps, looking for contact every 5 ms with the MuJoCo meshes."""
+  """Replay a cuArms plan on its own time stamps, looking for contact every millisecond with the MuJoCo meshes."""
   import mujoco as mj
   env = cuarms_env(episode)
   p, m = arena.problem(env), env.world._model
@@ -96,7 +96,7 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
   d.mocap_pos[:], d.mocap_quat[:], d.qpos[:] = p['mocap_pos'], p['mocap_quat'], p['qpos']
   touching, depth = set(), 0.
   hold, reached = np.zeros((8, 40)), np.zeros(40, bool)
-  for t in np.arange(0, times[-1] + 1e-9, .005):
+  for t in np.arange(0, times[-1] + 1e-9, .001):
     k = min(np.searchsorted(times, t, side='right'), len(times) - 1)
     f = np.clip((t - times[k - 1]) / max(times[k] - times[k - 1], 1e-9), 0, 1)
     for i, base in enumerate(theirs):
@@ -110,8 +110,8 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
       depth = min(depth, worst)
     near = np.linalg.norm(d.site_xpos[p['tip'], None] - p['target_pos'], axis=2) < p['pos_tol']
     turn = np.einsum('aij,tij->at', d.site_xmat[p['tip']].reshape(8, 3, 3), p['target_rot'])
-    hold = np.where(near & (turn > 1 + 2 * np.cos(p['ang_tol'])), hold + .005, 0)
-    reached |= (hold >= .4949).any(0)
+    hold = np.where(near & (turn > 1 + 2 * np.cos(p['ang_tol'])), hold + .001, 0)
+    reached |= (hold >= .4995).any(0)
   return dict(episode=episode, solved=int(reached.sum()), makespan_s=round(float(times[-1]), 2),
               steps_with_contact=len(touching), deepest_mm=round(-depth * 1e3, 2))
 

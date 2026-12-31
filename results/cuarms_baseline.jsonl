@@ -1,10 +1,10 @@
-{"episode": 0, "solved": 40, "makespan_s": 12.57, "steps_with_contact": 3, "deepest_mm": 7.29}
+{"episode": 0, "solved": 40, "makespan_s": 12.57, "steps_with_contact": 4, "deepest_mm": 7.29}
 {"episode": 1, "solved": 40, "makespan_s": 16.53, "steps_with_contact": 0, "deepest_mm": -0.0}
-{"episode": 2, "solved": 40, "makespan_s": 15.56, "steps_with_contact": 6, "deepest_mm": 10.53}
-{"episode": 3, "solved": 40, "makespan_s": 13.09, "steps_with_contact": 3, "deepest_mm": 3.53}
+{"episode": 2, "solved": 40, "makespan_s": 15.56, "steps_with_contact": 6, "deepest_mm": 11.12}
+{"episode": 3, "solved": 40, "makespan_s": 13.09, "steps_with_contact": 3, "deepest_mm": 5.01}
 {"episode": 4, "solved": 40, "makespan_s": 16.79, "steps_with_contact": 0, "deepest_mm": -0.0}
-{"episode": 5, "solved": 40, "makespan_s": 10.78, "steps_with_contact": 3, "deepest_mm": 6.28}
+{"episode": 5, "solved": 40, "makespan_s": 10.78, "steps_with_contact": 4, "deepest_mm": 6.62}
 {"episode": 6, "solved": 40, "makespan_s": 15.22, "steps_with_contact": 8, "deepest_mm": 5.2}
-{"episode": 7, "solved": 40, "makespan_s": 12.0, "steps_with_contact": 3, "deepest_mm": 6.83}
-{"episode": 8, "solved": 40, "makespan_s": 11.53, "steps_with_contact": 2, "deepest_mm": 1.02}
-{"episode": 9, "solved": 40, "makespan_s": 14.86, "steps_with_contact": 23, "deepest_mm": 12.93}
+{"episode": 7, "solved": 40, "makespan_s": 12.0, "steps_with_contact": 6, "deepest_mm": 6.83}
+{"episode": 8, "solved": 40, "makespan_s": 11.53, "steps_with_contact": 3, "deepest_mm": 1.33}
+{"episode": 9, "solved": 40, "makespan_s": 14.86, "steps_with_contact": 24, "deepest_mm": 13.05}

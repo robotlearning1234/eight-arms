@@ -108,7 +108,7 @@ def test_baseline_accepts_a_repeated_last_time_stamp(tmp_path):
 
 def test_baseline_replay_matches_the_published_run():
   row = run.baseline_one(0)
-  assert (row['solved'], row['makespan_s'], row['steps_with_contact']) == (40, 12.57, 3)
+  assert (row['solved'], row['makespan_s'], row['steps_with_contact']) == (40, 12.57, 4)
 
 
 @pytest.mark.parametrize('name', ['planner', 'planner_short'])

@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 SIM = Path(os.environ.get('ARENA_SIM', HERE / 'sim')).resolve()  # ARENA_SIM=env: the complete environment, with display meshes
 LIMIT_S = 60.0
 CELLS = 6
-FINE = 20  # contact checks per 0.1 s step
+FINE = 100  # contact checks per 0.1 s step, one every millisecond
 KINDS = ('low', 'lifted', 'lifted-start', 'lifted-start-rail', 'moved-workpiece', 'random-boxes')  # by seed % 6
 
 CHILD = r'''
@@ -270,6 +270,19 @@ def call_planner(policy, env, folder, limit=LIMIT_S):
   return commands, seconds, None
 
 
+def settle(q, v, home, vmax, amax, dt):
+  """The simulator ends an episode as soon as every arm is at home, even one that is only passing at speed. How many more steps
+  under its limits until all are there and slow enough to stop in the next step? 0 if they never came home."""
+  import numpy as np
+  q, v, steps = np.asarray(q, float), np.asarray(v, float), 0
+  if np.abs(q - home).max() > 1e-3:
+    return 0
+  while np.abs(q - home).max() > 1e-3 or np.abs(v).max() > amax * dt * 1.001:
+    v = np.clip(np.clip((home - q) / dt, -vmax, vmax), v - amax * dt, v + amax * dt)
+    q, steps = q + v * dt, steps + 1
+  return steps
+
+
 def referee(env, commands):
   """Play velocity commands through the simulator's own step(). Zero commands follow the tape."""
   import numpy as np
@@ -288,9 +301,8 @@ def referee(env, commands):
       if s.done:
         solved.setdefault(i, k)
   dt = env._config.timestep_s
-  # The simulator ends an episode as soon as every arm is at home, even one that is only passing. Add the steps it needs to
-  # stop, beyond the single one that ends every normal motion.
-  brake = max(0, int(np.ceil(np.abs(env._current_joint_velocities).max() / (env._config.max_joint_acceleration * dt) - 1e-3)) - 1)
+  c = env._config
+  extra = settle(env.joint_configurations(), env._current_joint_velocities, home, c.max_joint_velocity, c.max_joint_acceleration, dt)
   states = env.target_states()
   solved = {i: k for i, k in solved.items() if stayed(env, poses, env._targets[i][0], states[i].robot, k)}
   last_solve = max(solved.values(), default=0)
@@ -298,7 +310,7 @@ def referee(env, commands):
   fine, depth = between_steps(env, poses)
   return dict(solved=len(solved), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
               home=err < 1e-3, home_error=err,
-              makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + brake) * dt, 3),
+              makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + extra) * dt, 3),
               last_solve_s=round(last_solve * dt, 3), episode_s=round(k * dt, 3),
               missed=[i for i, s in enumerate(states) if i not in solved])
 

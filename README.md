@@ -1,7 +1,7 @@
 # eight-arms
 
 Eight robot arms, one workpiece, 40 targets. A planner made of ordinary code decides which arm goes where, in what
-order and along which path, so that all of them finish early and none touches anything.
+order and along which path. It aims for an early finish and rejects every plan in which it finds a contact.
 
 No neural network. No training. No GPU. AI agents wrote the code by running it, watching it fail and changing it.
 
@@ -35,7 +35,7 @@ The saved plans are the first of several passes, each run on 8 cloud cores. `res
 `results/planner_short_repeats.jsonl` have the numbers of every pass, the commands are saved for the first one.
 
 `make verify` does not depend on how fast your computer is: the saved commands are replayed step by step.
-`make plan` does. The planner works against the clock (38 s, eight or more cores recommended), so a slower or busy
+`make plan` does. The planner works against the clock (about 37 s, eight or more cores recommended), so a slower or busy
 machine gives somewhat longer plans.
 
 Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One of your own: `.venv/bin/python bench/run.py plan cells --planner planner --name mine --episodes 100-105`
@@ -44,18 +44,19 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
 
 - **The problem** is the 8-arm, 40-target benchmark of [cuArms](https://github.com/NVlabs/cuarms) (commit `6589fad0`),
   built on the cell of [RoboBallet](https://doi.org/10.1126/scirobotics.ads1204) (Science Robotics, 2025). A target
-  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. The referee checks this for both sides.
-  Our planners use that tolerance fully to save time: the typical stop is 24.9 mm and 15 degrees off, just inside.
+  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. The referee checks this, the way home and contact
+  for both sides. Our planners use the tolerance fully to save time: the median stop is 24.9 mm and 15.0 degrees off (short planner 24.8 and 14.9),
+  in cuArms' plans 3.4 mm and 0.03 degrees.
 - **cuArms was run by us**, seed 0, 16 schedules per episode, on an RTX PRO 6000. It minimises a mix of costs, not time
   alone. These ten plans took it 123 s of planning on average, 111 to 160 s. The paper gives 0.87 s for its first plan, a much slower
-  one, after 1.74 s of preparation that can be reused ([Table II](https://arxiv.org/abs/2610.36250)). Our planner wants every target
+  one, after 1.74 s of preparation that can be reused (medians, [Table II](https://arxiv.org/abs/2610.36250)). Our planner wants every target
   first, then an early finish, and takes about 37 s.
 - **Speed limits differ in cuArms' favour.** The referee holds our joints to 2.175 rad/s and 8 rad/s². cuArms' plans reach
   2.61 rad/s in the last three joints and are replayed as they are.
 - **Contact** is checked with the meshes every millisecond, for both sides. The original simulator looks only at the
   end of each step and misses contacts in between. This is dense sampling, not a proof.
 - cuArms plans with its own robot model made of spheres, and its own check accepts all ten plans. With our meshes,
-  eight of them touch something, by 13 mm at most. That may come from the different models.
+  eight of them touch something; the deepest contact found is 13.05 mm. That may come from the different models.
 - **RoboBallet**: we found no released weights and no finish time for 8 arms and 40 targets, and did not run it, so it is not in the table.
 
 `cells` are twelve generated problems the agents never saw while writing the code: the benchmark workpiece, moved and
@@ -66,7 +67,8 @@ The long planner reached 435 targets in every pass, the short one 423 to 426.
 ## How it works
 
 1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
-2. Connect them with motions that keep 2 mm distance to everything. Where the straight way is blocked, take any safe way and cut time out of it:
+2. Connect them with motions that aim for 2 mm distance to everything. The search looks every 5 ms, so between two looks the gap can be
+   smaller (1.7 mm is the smallest found in the saved plans), and it accepts less where arms start closer. Where the straight way is blocked, take any safe way and cut time out of it:
    join two of its points directly, at the speeds the arm has there.
 3. Anneal who visits what, in which order. For a given order, a shortest path picks the best of the postures found.
 4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.
@@ -86,7 +88,7 @@ A project by [@CongWangAI](https://x.com/CongWangAI).
 GPT-6.3 Astra wrote the first planner from a task description and the simulator, then repaired it under a stricter task. In another
 session it wrote the short one, starting from three earlier programs ([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then rewrote most of the long one's
 search, steps 2 to 6 above, and removed parts that made no difference when switched off. In the short one Claude changed the time
-limit, the number of searches and how it reacts when a search dies.
+limit, the number of searches, how it reacts when a search dies, and the distance it keeps.
 The way of working is Heuristic Learning by Jiayi Weng, [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/).
 
 ## What is where

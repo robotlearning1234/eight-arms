@@ -133,8 +133,8 @@ def test_baseline_wants_the_whole_hold(tmp_path, monkeypatch, seconds, solved):
 
 def test_baseline_reports_arms_that_do_not_come_home(tmp_path):
   start = np.array(json.loads((ROOT / 'bench/cuarms/cell.json').read_text())['start'])
-  for end, home in ((start, True), (start + .01, False)):
-    np.savez(tmp_path / '0.npz', times=np.array([0., .01]), paths=np.stack([np.tile(start, (8, 1)), np.tile(end, (8, 1))]))
+  for first, end, home in ((start, start, True), (start, start + .01, False), (start + .01, start + .01, False)):
+    np.savez(tmp_path / '0.npz', times=np.array([0., .01]), paths=np.stack([np.tile(first, (8, 1)), np.tile(end, (8, 1))]))
     assert run.baseline_one(0, tmp_path)['home'] is home
 
 
@@ -195,26 +195,78 @@ def test_a_target_next_to_home_is_reached(tmp_path, turn):
   assert row['solved'] == 1 and row['home'] and row['collisions'] == row['fine_steps'] == 0
 
 
-def test_a_contact_between_coarse_looks_is_rejected(tmp_path):
-  """An old plan for episode 2 that is clean every 5 ms and touches when looked at every 1 ms, offered as the newest, after a clean one."""
+def last_check(folder, name, env, tapes, change=lambda policy: policy):
+  """Give a planner's last check these finished plans, the best first, in place of its own search."""
+  policy = change((ROOT / name / 'policy.py').read_text())
+  if name == 'planner':
+    store = np.zeros((len(tapes), env._max_steps, len(env._robots), 7))
+    for slot, commands in zip(store, reversed(tapes)):  # the newest is tried first
+      slot[:len(commands)] = commands
+    store.tofile(folder / 'tapes')
+    (folder / 'search.cpp').write_text(f'''#include <cstdio>
+extern "C" __attribute__((visibility("default"))) void search(void*, void*, void*, void*, double* tapes, int* count) {{
+  FILE* f = fopen("{folder / 'tapes'}", "rb");
+  for (int i = 1; i <= {len(tapes)}; i++) count[i] = 40;
+  count[0] = fread(tapes, 8, {store.size}, f) == {store.size} ? {len(tapes)} : 0;
+}}''')
+  else:
+    paths = [np.concatenate([np.zeros((1,) + c.shape[1:]), np.cumsum(np.pad(c, ((0, env._max_steps - len(c)), (0, 0), (0, 0))).astype(float) * .1, 0)])
+             for c in tapes]
+    np.savez(folder / 'tapes.npz', *paths)
+    here = '    # Of the plans found'
+    assert policy.count(here) == 1 and policy.count('monotonic()-start < 24') == 1 and policy.count('monotonic()-start>12') == 1
+    policy = policy.replace('monotonic()-start < 24', 'False').replace('monotonic()-start>12', 'True').replace(here, f'''    given = []
+    d.qpos[:] = p.qpos
+    for i, path in enumerate(np.load("{folder / 'tapes.npz'}").values()):
+        best, rank = (np.zeros_like(blank[1:], 'f'),blank[:2]), (-1,-p.max_steps)
+        test(home+path, np.flatnonzero(np.diff(path,axis=0).any((1,2))).max()+1)
+        given.append(((rank[0],-i),best))
+    parallel = lambda search: given
+    best, rank = given[-1][1], given[-1][0]
+''' + here)
+  (folder / 'policy.py').write_text(policy)
+  return arena.call_planner(folder / 'policy.py', env, folder)
+
+
+@pytest.mark.parametrize('name', ['planner', 'planner_short'])
+def test_a_contact_between_coarse_looks_is_rejected(tmp_path, name):
+  """An old plan for episode 2 that is clean every 5 ms and touches when looked at every 1 ms, offered before a clean one."""
   env = run.build('cuarms', 2)
   bad = np.load(ROOT / 'tests/data/touches_between_looks.npz')['commands']
   good = np.load(run.tape_file(ROOT / 'results/planner', 'cuarms', 2))['commands']
   assert arena.referee(run.build('cuarms', 2), bad)['fine_steps'] > 0
-  tapes = np.zeros((2, env._max_steps, 8, 7))
-  for tape, commands in zip(tapes, (good, bad)):  # the newest is tried first
-    tape[:len(commands)] = commands
-  tapes.tofile(tmp_path / 'tapes')
-  (tmp_path / 'search.cpp').write_text(f'''#include <cstdio>
-extern "C" __attribute__((visibility("default"))) void search(void*, void*, void*, void*, double* tapes, int* count) {{
-  FILE* f = fopen("{tmp_path / 'tapes'}", "rb");
-  count[1] = count[2] = 40; count[0] = fread(tapes, 8, {tapes.size}, f) == {tapes.size} ? 2 : 0;
-}}''')
-  (tmp_path / 'policy.py').write_text((ROOT / 'planner/policy.py').read_text())
-  commands, _, error = arena.call_planner(tmp_path / 'policy.py', env, tmp_path)
+  commands, _, error = last_check(tmp_path, name, env, [bad, good])
   assert not error
   row = arena.referee(env, commands)
   assert row['solved'] == 40 and row['fine_steps'] == 0
+  _, _, error = last_check(tmp_path, name, env, [bad])
+  assert error and 'no plan passed' in error
+
+
+def test_a_contact_while_settling_is_reported():
+  """The arms pass home at speed in the very last step and turn round; two of them touch at one of the turning poses only."""
+  row = arena.referee(run.build('cells', 9002), np.load(ROOT / 'tests/data/touches_while_settling.npz')['commands'])
+  assert row['home'] and row['collisions'] == 0
+  assert row['fine_steps'] == 1 and row['deepest_mm'] == .09
+
+
+@pytest.mark.parametrize('name', ['planner', 'planner_short'])
+def test_a_plan_that_ends_at_speed_is_rejected(tmp_path, name):
+  env = run.build('cells', 9002)
+  commands, _, error = last_check(tmp_path, name, env, [np.load(ROOT / 'tests/data/touches_while_settling.npz')['commands']])
+  assert commands is None and 'no plan passed' in error
+
+
+@pytest.mark.parametrize('name, late', [('planner', 'start + 52'), ('planner_short', 'start += 15')])
+def test_a_last_check_without_time_is_an_error(tmp_path, name, late):
+  """It must neither return an unchecked plan nor an empty one."""
+  def expired(policy):
+    assert policy.count(late) == 1
+    return policy.replace(late, 'start - 1' if name == 'planner' else 'start -= 60')
+
+  env = run.build('cuarms', 2)
+  commands, _, error = last_check(tmp_path, name, env, [np.load(run.tape_file(ROOT / 'results/planner', 'cuarms', 2))['commands']], expired)
+  assert commands is None and error
 
 
 def test_a_better_plan_is_not_dropped_for_an_older_one(tmp_path, saved):

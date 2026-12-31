@@ -9,7 +9,7 @@ No neural network. No training. No GPU. AI agents wrote the code by running it, 
 | | lines | targets | mean finish | faster than cuArms | validation cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
 | **planner** | 1255 | 400/400 | 8.29 s | 10 of 10 | 435/484 | 9.72 s |
-| **planner_short** | 241 | 400/400 | 13.51 s | 6 of 10 | 426/484 | 18.25 s |
+| **planner_short** | 242 | 400/400 | 13.57 s | 7 of 10 | 426/484 | 18.02 s |
 | cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
 Contacts found in our 50 saved plans: 0.
@@ -68,7 +68,7 @@ The long planner reached 435 targets in every pass, the short one 426.
 
 1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
 2. Connect them with motions that aim for 2 mm distance to everything, less where arms start closer. This is an aim of the search, not a
-   guarantee: in a 1 ms replay of the saved plans the smallest gap is 1.83 mm for the long planner and 0.65 mm for the short one. Where the straight way is blocked, take any safe way and cut time out of it:
+   guarantee: in a 1 ms replay of the saved plans the smallest measured gap is 1.832 mm for the long planner and 0.495 mm for the short one. Where the straight way is blocked, take any safe way and cut time out of it:
    join two of its points directly, at the speeds the arm has there.
 3. Anneal who visits what, in which order. For a given order, a shortest path picks the best of the postures found.
 4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.

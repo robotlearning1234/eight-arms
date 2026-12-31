@@ -43,7 +43,9 @@ def test_passing_home_at_speed_is_not_the_end(speed, steps):
   home = np.zeros((2, 7))
   v = home.copy()
   v[1, 3] = speed
-  assert arena.settle(home, v, home, 2.175, 8., .1) == steps
+  way = arena.settle(home, v, home, 2.175, 8., .1)
+  assert len(way) == steps
+  assert not steps or np.abs(way[-1] - home).max() < 1e-3
 
 
 def test_doing_nothing_solves_nothing():
@@ -106,9 +108,39 @@ def test_baseline_accepts_a_repeated_last_time_stamp(tmp_path):
     assert run.baseline_one(0, tmp_path)['solved'] == 0
 
 
+@pytest.mark.parametrize('seconds, solved', [(.498, 0), (.499, 0), (.5, 40)])
+def test_baseline_wants_the_whole_hold(tmp_path, monkeypatch, seconds, solved):
+  """All targets at one resting tool: they count after 0.5 s, not one sample earlier."""
+  import mujoco
+  start = json.loads((ROOT / 'bench/cuarms/cell.json').read_text())['start']
+  np.savez(tmp_path / '0.npz', times=np.array([0., seconds]), paths=np.tile(start, (2, 8, 1)))
+  problem = arena.problem
+
+  def at_the_tool(env):
+    p, m = problem(env), env.world._model
+    d = mujoco.MjData(m)
+    d.qpos[:] = p['qpos']
+    for joints in p['qadr']:
+      d.qpos[joints] = start
+    mujoco.mj_kinematics(m, d)
+    p['target_pos'] = np.tile(d.site_xpos[p['tip'][0]], (40, 1))
+    p['target_rot'] = np.tile(d.site_xmat[p['tip'][0]].reshape(3, 3), (40, 1, 1))
+    return p
+
+  monkeypatch.setattr(arena, 'problem', at_the_tool)
+  assert run.baseline_one(0, tmp_path)['solved'] == solved
+
+
+def test_baseline_reports_arms_that_do_not_come_home(tmp_path):
+  start = np.array(json.loads((ROOT / 'bench/cuarms/cell.json').read_text())['start'])
+  for end, home in ((start, True), (start + .01, False)):
+    np.savez(tmp_path / '0.npz', times=np.array([0., .01]), paths=np.stack([np.tile(start, (8, 1)), np.tile(end, (8, 1))]))
+    assert run.baseline_one(0, tmp_path)['home'] is home
+
+
 def test_baseline_replay_matches_the_published_run():
   row = run.baseline_one(0)
-  assert (row['solved'], row['makespan_s'], row['steps_with_contact']) == (40, 12.57, 4)
+  assert (row['solved'], row['home'], row['makespan_s'], row['steps_with_contact']) == (40, True, 12.57, 4)
 
 
 @pytest.mark.parametrize('name', ['planner', 'planner_short'])

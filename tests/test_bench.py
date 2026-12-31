@@ -37,13 +37,13 @@ def test_late_arm_causes_a_contact_that_is_reported(saved):
   assert hits > 0
 
 
-def test_arriving_home_at_speed_costs_the_braking_time():
-  """planner_short, episode 7: the last arm passes its home pose at 2.1 rad/s, three steps of braking instead of one."""
-  folder = ROOT / 'results/planner_short'
-  row = next(r for r in map(json.loads, open(folder / 'cuarms.jsonl')) if r['episode'] == 7)
-  now = arena.referee(run.build('cuarms', 7), np.load(run.tape_file(folder, 'cuarms', 7))['commands'])
-  assert now['makespan_s'] == pytest.approx(now['episode_s'] + .2)
-  assert row['makespan_s'] == now['makespan_s']
+@pytest.mark.parametrize('speed, steps', [(0., 0), (.8, 0), (.85, 2), (2.1, 5)])  # 1.3, .5, -.3, -1.1, -.4 rad/s
+def test_passing_home_at_speed_is_not_the_end(speed, steps):
+  """An arm at home that can stop in the next step is done. A faster one runs past, turns round and comes back."""
+  home = np.zeros((2, 7))
+  v = home.copy()
+  v[1, 3] = speed
+  assert arena.settle(home, v, home, 2.175, 8., .1) == steps
 
 
 def test_doing_nothing_solves_nothing():

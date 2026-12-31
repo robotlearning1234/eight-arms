@@ -195,6 +195,28 @@ def test_a_target_next_to_home_is_reached(tmp_path, turn):
   assert row['solved'] == 1 and row['home'] and row['collisions'] == row['fine_steps'] == 0
 
 
+def test_a_contact_between_coarse_looks_is_rejected(tmp_path):
+  """An old plan for episode 2 that is clean every 5 ms and touches when looked at every 1 ms, offered as the newest, after a clean one."""
+  env = run.build('cuarms', 2)
+  bad = np.load(ROOT / 'tests/data/touches_between_looks.npz')['commands']
+  good = np.load(run.tape_file(ROOT / 'results/planner', 'cuarms', 2))['commands']
+  assert arena.referee(run.build('cuarms', 2), bad)['fine_steps'] > 0
+  tapes = np.zeros((2, env._max_steps, 8, 7))
+  for tape, commands in zip(tapes, (good, bad)):  # the newest is tried first
+    tape[:len(commands)] = commands
+  tapes.tofile(tmp_path / 'tapes')
+  (tmp_path / 'search.cpp').write_text(f'''#include <cstdio>
+extern "C" __attribute__((visibility("default"))) void search(void*, void*, void*, void*, double* tapes, int* count) {{
+  FILE* f = fopen("{tmp_path / 'tapes'}", "rb");
+  count[1] = count[2] = 40; count[0] = fread(tapes, 8, {tapes.size}, f) == {tapes.size} ? 2 : 0;
+}}''')
+  (tmp_path / 'policy.py').write_text((ROOT / 'planner/policy.py').read_text())
+  commands, _, error = arena.call_planner(tmp_path / 'policy.py', env, tmp_path)
+  assert not error
+  row = arena.referee(env, commands)
+  assert row['solved'] == 40 and row['fine_steps'] == 0
+
+
 def test_a_better_plan_is_not_dropped_for_an_older_one(tmp_path, saved):
   """The newest plan reaches 40 targets but promised 41; the one before it does nothing and promised nothing."""
   row, commands = saved

@@ -80,6 +80,8 @@ struct Pose{
 Pose pose(double*p,double*r){return {vec(p),R{vec(r),vec(r+3),vec(r+6)}.tr()};}
 vector<Pose> target,base;
 Pose tool,link[7];
+// The distance to keep. Contacts are only looked for at 20 poses in a step, and between them arms can come 1 mm closer.
+double gap=.002;
 thread_local double *loss;
 // Reject separated bounds before asking MuJoCo for mesh contacts.
 struct Box{
@@ -105,20 +107,20 @@ struct Box{
   V u=(r*(center-b.center)).abs()-half;
   r=r*b.f.r;
   u=u-r.x.abs()*b.half.x-r.y.abs()*b.half.y-r.z.abs()*b.half.z;
-  return max({u.x,u.y,u.z})>.00004;
+  return max({u.x,u.y,u.z})>gap;
  }
  bool hits(const Box& b)const{
   V u=(center-b.center).abs()-e-b.e;
-  if(max({u.x,u.y,u.z})>.00004||apart(b)||b.apart(*this))return false;
+  if(max({u.x,u.y,u.z})>gap||apart(b)||b.apart(*this))return false;
   load();
   b.load();
   mjContact contacts[mjMAXCONPAIR];
   int i=id,j=b.id;
   if(m->geom_type[i]>m->geom_type[j])swap(i,j);
   auto test=mjCOLLISIONFUNC[m->geom_type[i]][m->geom_type[j]];
-  if(!test||!test(m,d,contacts,i,j,.00004))return false;
+  if(!test||!test(m,d,contacts,i,j,gap))return false;
   if(!loss)return true;
-  *loss+=max(.00001,.00005-contacts[0].dist);
+  *loss+=max(.00001,gap+.00001-contacts[0].dist);
   return *loss>.07;
  }
 };
@@ -212,7 +214,7 @@ bool clash(const Arm& x,const Arm& y){
   bool near=false;
   for(int h=0;h<3;h++){
    V u=(x.center[g]-y.center[h]).abs()-x.extent[g]-y.extent[h];
-   near|=max({u.x,u.y,u.z})<=.00004;
+   near|=max({u.x,u.y,u.z})<=gap;
   }
   if(near)for(int k=g*4;k<(g==2?14:4*g+4);k++)if(y.any(x[k],[&](int i){return x[k].hits(y[i]);}))return true;
  }
@@ -236,7 +238,7 @@ bool valid(int a,const Q&q,int t=-1){
  }
  for(auto &b:fixeds)for(int g=2;g>=0;g--){
   V u=(arm.center[g]-b.center).abs()-arm.extent[g]-b.e;
-  if(max({u.x,u.y,u.z})>.00004)continue;
+  if(max({u.x,u.y,u.z})>gap)continue;
   for(int i=g*4;i<(g==2?14:4*g+4);i++)if((parts[a][i].j||m->geom_bodyid[b.id]!=foot)&&arm[i].hits(b))return false;
  }
  for(int b=0;b<arms;b++)if(a!=b&&clash(arm,parked[b]))return false;
@@ -786,50 +788,47 @@ Lane lay(int a,const vector<int>&tour){
 bool fit(Lane&x,const vector<Lane>&all,unsigned others,int most){
  int n=x.p.size()-1;
  auto &p=x.p;
- for(int retry=0;retry<4;retry++){
-  int end=most;
-  x.at.clear();
-  for(int dir:{1,-1}){
-   auto place=[&](int i){return dir>0?i:n-i;};
-   auto open=[&](int t,int s,int d){
-    for(auto&y:all)if(others>>y.a&1){
-     int u=y.when(t);
-     if(meet(x.go(s,d),y.go(u,y.when(t+1)-u),5))return false;
-    }
-    return true;
-   };
-   vector<vector<char>> from(1,vector<char>(n+2));
-   from[0][0]=1;
-   int t=0;
-   for(;t<end&&!from[t][n];t++){
-    if(now()>deadline)return false;
-    from.push_back(vector<char>(n+2));
-    for(int i=max(0,n+t+1-end);i<=min(t,n-1);i++)if(from[t][i]){
-     int s=place(i);
-     if(open(t,s,dir))from[t+1][i+1]=1;
-     if((!i||x.still[s]&&p[s]==p[s-dir]&&p[s]!=p[s+dir])&&t+1+n-i<end&&!from[t+1][i]&&open(t,s,0))from[t+1][i]=2;
-    }
+ int end=most;
+ x.at.clear();
+ for(int dir:{1,-1}){
+  auto place=[&](int i){return dir>0?i:n-i;};
+  auto open=[&](int t,int s,int d){
+   for(auto&y:all)if(others>>y.a&1){
+    int u=y.when(t);
+    if(meet(x.go(s,d),y.go(u,y.when(t+1)-u),5))return false;
    }
-   if(t>=end)continue;
-   end=t;
-   x.at.assign(t+1,0);
-   for(int i=n;t>=0;t--){
-    x.at[t]=place(i);
-    i-=from[t][i]==1;
+   return true;
+  };
+  vector<vector<char>> from(1,vector<char>(n+2));
+  from[0][0]=1;
+  int t=0;
+  for(;t<end&&!from[t][n];t++){
+   if(now()>deadline)return false;
+   from.push_back(vector<char>(n+2));
+   for(int i=max(0,n+t+1-end);i<=min(t,n-1);i++)if(from[t][i]){
+    int s=place(i);
+    if(open(t,s,dir))from[t+1][i+1]=1;
+    if((!i||x.still[s]&&p[s]==p[s-dir]&&p[s]!=p[s+dir])&&t+1+n-i<end&&!from[t+1][i]&&open(t,s,0))from[t+1][i]=2;
    }
   }
-  if(end==most)return false;
-  // Look at the remaining samples. What touches there is remembered for the next try.
-  bool ok=true;
-  int last=end;
-  for(auto&y:all)if(others>>y.a&1)last=max(last,y.end());
-  for(int t=0;t<last;t++)for(auto&y:all)if(others>>y.a&1){
-   int i=x.when(t),j=y.when(t);
-   ok&=!meet(x.go(i,x.when(t+1)-i),y.go(j,y.when(t+1)-j),1);
+  if(t>=end)continue;
+  end=t;
+  x.at.assign(t+1,0);
+  for(int i=n;t>=0;t--){
+   x.at[t]=place(i);
+   i-=from[t][i]==1;
   }
-  if(ok)return true;
  }
- return false;
+ if(end==most)return false;
+ // Look at the remaining samples. What touches there is remembered.
+ bool ok=true;
+ int last=end;
+ for(auto&y:all)if(others>>y.a&1)last=max(last,y.end());
+ for(int t=0;t<last;t++)for(auto&y:all)if(others>>y.a&1){
+  int i=x.when(t),j=y.when(t);
+  ok&=!meet(x.go(i,x.when(t+1)-i),y.go(j,y.when(t+1)-j),1);
+ }
+ return ok;
 }
 // Every plan that beats all before it is written out at once, as velocities. The last `keep` stay readable.
 // written: the number of plans, then how many targets each of them reaches.
@@ -1021,16 +1020,9 @@ void slide(Tours &v){
    // Both links must really exist and be shorter together than the ones in use.
    for(int c=0;c<found.size()&&c<6;c++){
     Q u=found[c].second;
-    // Bent, or the old way and a hop to the new posture, shortened.
-    auto link=[&](Q s,int n){
-     Path p=route(a,s,u,5),hop=p.empty()?route(a,q0,u,1):p;
-     if(!p.empty()||hop.empty())return p;
-     p=hurry(a,s,join(edge(a,n,i),q0,hop),60);
-     return clearPath(a,s,p)?p:Path();
-    };
-    Path in=link(x,f);
+    Path in=route(a,x,u,5);
     if(in.empty()||!better(u,in.size()+steps(dist(u,z))))continue;
-    Path back=link(z,g);
+    Path back=route(a,z,u,5);
     if(back.empty()||!better(u,in.size()+back.size()))continue;
     Path out=reversePath(back,z);
     // The way home must not stop on another target.
@@ -1131,6 +1123,8 @@ extern "C" __attribute__((visibility("default"))) void search(mjModel*M,mjData*D
  accel=amax*dt*dt-.00001;
  speed=vmax*dt-.00001;
  setup(data,ids);
+ // Some arms start closer than that.
+ for(int a=0;a<arms;a++)while(gap>.00004&&!valid(a,home[a],-2))gap/=2;
  for(int n=1;n<40;n++)for(int i=1;i<=n;i++)
   reach[n]+=weight[n][i-1]=min(speed,accel*min(i,n+1-i));
  common.nodes.resize(1);

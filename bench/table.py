@@ -41,12 +41,12 @@ def table():
              f"{sum(r['makespan_s'] for r in t) / len(t):.2f} s | | not run | |")
   every = [r for n in ('planner', 'planner_short') for s in ('cuarms', 'cells', 'four') for r in rows(n, s)]
   touching = sum(r['collisions'] + r['fine_steps'] for r in every)
-  out += ['', f'Contacts found in our {len(every)} saved plans: {touching}. Longest planning time: '
-          f"{max(r['plan_s'] for r in every):.0f} s."]
-  again = [json.loads(line) for line in open(ROOT / 'results/planner_repeats.jsonl')]
+  out += ['', f'Contacts found in our {len(every)} saved plans: {touching}.']
+  again = [json.loads(line) for n in ('planner', 'planner_short') for line in open(ROOT / f'results/{n}_repeats.jsonl')]
   bad = sum(r['collisions'] + r['fine_steps'] > 0 or not r['home'] or bool(r['error']) for r in again)
-  out += ['', f"Finish times of **planner** are means of {len(again) // 25} runs per episode, {len(again)} runs in all; runs with a "
-          f'contact, an error or an arm not home: {bad}.']
+  out += ['', f"Finish times are robot motion only, without the planning before it. For our planners they are means of {len(again) // 50} runs "
+          f'per episode, {len(again) // 2} runs of each planner; runs with a contact, an error or an arm not home: {bad}. '
+          f"Longest planning time: {max(r['plan_s'] for r in again):.0f} s."]
   return '\n'.join(out)
 
 

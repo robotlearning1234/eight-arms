@@ -15,6 +15,13 @@ def plan(p):
     d.qpos[:], d.mocap_pos[:], d.mocap_quat[:] = p.qpos, p.mocap_pos, p.mocap_quat
     # Filter by approximate wrist distance.
     joints = m.jnt_qposadr.searchsorted(p.qadr)
+    # Links 2 to 7 keep 2 mm distance, less if one is closer at the start: between two samples arms can come 1 mm closer.
+    moving = np.isin(m.body_weldid[m.geom_bodyid],m.jnt_bodyid[joints[:,1:]])
+    m.geom_margin[moving] = .002
+    mj.mj_forward(m,d)
+    while d.ncon and m.geom_margin.max() > 1e-5:
+        m.geom_margin[moving] /= 2
+        mj.mj_forward(m,d)
     mj.mj_kinematics(m,d)
     wrist = d.xanchor[joints[:,-1]] - d.site_xpos[p.tip]
     local = np.einsum('ij,ijk->ik',wrist,d.site_xmat[p.tip].reshape(-1,3,3))
@@ -49,7 +56,7 @@ def plan(p):
                 if not d.ncon and max(x,y)<.999: return q
                 for c in d.contact:
                     J = np.vstack((J,normal(a,c)))
-                    error = np.append(error,.0012-c.dist)
+                    error = np.append(error,.0012+m.geom_margin.max()-c.dist)
             H, step = J.T@J+.0005*np.eye(7), np.zeros(7)
             mj.mju_boxQP(step,np.empty((7,14)),None,H,-J.T@error,p.lower[a]-q,p.upper[a]-q)
             q = q+step/max(1,abs(step).max())

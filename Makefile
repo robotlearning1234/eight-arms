@@ -12,7 +12,7 @@ check:           ## fast tests: checks catch planted contacts, saved plans repla
 verify:          ## replay every saved plan and compare with the saved numbers
 	$(PY) bench/run.py verify results/planner --jobs 4
 	$(PY) bench/run.py verify results/planner_short --jobs 4
-baseline:        ## replay cuArms' own ten plans under the same checks
+baseline:        ## replay the ten cuArms plans and compare with the saved numbers
 	$(PY) bench/run.py baseline --jobs 4
 plan:            ## plan the ten benchmark episodes from scratch into results/mine
 	$(PY) bench/run.py plan cuarms --planner planner --name mine --jobs 1

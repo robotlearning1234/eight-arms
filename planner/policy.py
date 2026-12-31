@@ -85,10 +85,10 @@ def plan(p):
                     turn = Rotation.from_matrix(d.site_xmat[p.tip[a]].astype('f').reshape(3, 3))
                     if (turn.inv()*Rotation.from_matrix(p.target_rot[t])).magnitude() < p.ang_tol:
                         left[t], dwell[a], at[a] = False, p.dwell_steps, t
-            if k >= last and not v.any() and dwell.max() <= 0:
+            if k >= last and abs(v).max() < 1e-3 and dwell.max() <= 0:
                 break
         lost.update(at[dwell > 0])
-        return (~left).sum() - len(lost) if abs(q - home).max() < .0009 and not v.any() else -1
+        return (~left).sum() - len(lost) if abs(q - home).max() < .0009 and abs(v).max() < 1e-3 else -1
 
     # Once all targets are done the simulator drives every arm within 0.25 rad of home itself, too fast to stop there.
     # Enter that box with exactly two steps to go, and it lands.

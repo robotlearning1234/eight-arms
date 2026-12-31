@@ -8,4 +8,5 @@ From [NVlabs/cuarms](https://github.com/NVlabs/cuarms) at commit `6589fad0`.
 
 - `targets.npz`: the ten sets of 40 targets for eight arms, unchanged (their `8r_40t.npz`).
 - `cell.json`: arm bases, start posture and workpiece boxes, unchanged (their `cell_8r.json`).
-- `plans/`: the output of their planner on our machine, ten plans (seed 0, 16 schedules, RTX PRO 6000), packed with `reproduce/cuarms/pack.py`.
+- `plans/`: the ten paths and time stamps their planner gave on our machine (seed 0, 16 schedules, RTX PRO 6000), packed with
+  `reproduce/cuarms/pack.py`. The licences above are those of the inputs and the software; we state no separate terms for these files.

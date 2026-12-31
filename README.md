@@ -26,7 +26,7 @@ Linux, `uv` and `g++`. No GPU.
 ```bash
 make setup      # Python 3.10 environment in .venv
 make verify     # replay every saved plan: targets, contacts, home and finish time must come out the same
-make baseline   # replay cuArms' own ten plans under the same checks
+make baseline   # replay the ten cuArms plans: targets, contacts, home and finish time must come out the same
 make plan       # plan the ten benchmark episodes from scratch
 make view       # watch a plan in the complete MuJoCo environment (make video writes a file instead)
 ```
@@ -44,8 +44,8 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
 
 - **The problem** is the 8-arm, 40-target benchmark of [cuArms](https://github.com/NVlabs/cuarms) (commit `6589fad0`),
   built on the cell of [RoboBallet](https://doi.org/10.1126/scirobotics.ads1204) (Science Robotics, 2025). A target
-  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. The referee checks this, the way home and contact
-  for both sides. Our planners use the tolerance fully to save time: the median stop is 24.9 mm and 15.0 degrees off (short planner 24.8 and 14.9),
+  counts when a tool tip is within 25 mm and 15 degrees and stays for 0.5 s. Contact and the way home are checked for
+  both sides too. Our holds start at the simulator's 0.1 s steps, cuArms' are tracked every millisecond. Our planners use the tolerance fully to save time: the median stop is 24.9 mm and 15.0 degrees off (short planner 24.8 and 14.9),
   in cuArms' plans 3.4 mm and 0.03 degrees.
 - **cuArms was run by us**, seed 0, 16 schedules per episode, on an RTX PRO 6000. It minimises a mix of costs, not time
   alone. These ten plans took it 123 s of planning on average, 111 to 160 s. The paper gives 0.87 s for its first plan, a much slower
@@ -67,8 +67,8 @@ The long planner reached 435 targets in every pass, the short one 426.
 ## How it works
 
 1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
-2. Connect them with motions that aim for 2 mm distance to everything. The search looks every 5 ms, so between two looks the gap can be
-   smaller (1.06 mm is the smallest found in the saved plans), and it accepts less where arms start closer. Where the straight way is blocked, take any safe way and cut time out of it:
+2. Connect them with motions that aim for 2 mm distance to everything, less where arms start closer. This is an aim of the search, not a
+   guarantee: in a 1 ms replay of the saved plans the smallest gap is @@G1@@ mm for the long planner and @@G2@@ mm for the short one. Where the straight way is blocked, take any safe way and cut time out of it:
    join two of its points directly, at the speeds the arm has there.
 3. Anneal who visits what, in which order. For a given order, a shortest path picks the best of the postures found.
 4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.
@@ -77,7 +77,8 @@ The long planner reached 435 targets in every pass, the short one 426.
 7. Replay the whole plan with the simulator's own rounding and look for contact every millisecond before returning it.
 
 Six searches run side by side as threads and share the postures, links and plans they find. They run in a child process
-that hands over every better plan at once, so a search that crashes or is late after its first plan still leaves one. The C++ part is written
+that hands over every better plan at once, so after a crash or a timeout there is still a plan if one of those passes the last replay in time;
+if none does, the planner reports an error. The C++ part is written
 for this arm: it assumes the Panda's 14 collision shapes, these speed limits and this tolerance. The planner also knows that the
 simulator drives every arm home by itself from 0.25 rad away once all targets are done, and plans its landing for that.
 

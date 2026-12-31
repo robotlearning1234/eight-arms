@@ -10,7 +10,7 @@
 | 6. plan again | `make plan`, `make plan-short` | 8 cores or more, idle | 10 min each | 400/400, no contact, a finish time close to ours |
 | 7. all sets | `.venv/bin/python bench/run.py plan cells --planner planner --name mine`, same with `four` | as above | 10 min | about 435/484 and 92/120, no contact |
 | 8. cuArms from source | `reproduce/cuarms/run.sh /tmp/cuarms` | NVIDIA GPU | about 30 min | about 13.9 s |
-| 9. let an agent write it | `reproduce/authoring/run.sh 2-repair /tmp/work` | a coding agent | hours | a different program; score it with `bench/run.py plan cuarms --planner /tmp/work/freeze --name mine` |
+| 9. let an agent write it | `reproduce/authoring/run.sh 2-repair /tmp/work` | a coding agent | hours | a different program; score it with `.venv/bin/python bench/run.py plan cuarms --planner /tmp/work/freeze --name mine` |
 
 Step 3 replays our 50 saved plans, step 4 the ten from cuArms: solved targets, contacts, home and finish time must come out the same.
 Step 5 replays nothing: it checks that the table fits the saved rows, the rows of all passes and the line counts. Planning times

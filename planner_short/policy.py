@@ -99,9 +99,9 @@ def plan(p):
                 if hold[a] <= 0 and left[t] and (tip.inv()*Rotation.from_matrix(
                         p.target_rot[t])).magnitude() < p.ang_tol:
                     left[t], hold[a] = False, dwell
-            if k >= end and not v.any() and hold.max() <= 0: break
+            if k >= end and abs(v).max()<1e-3 and hold.max() <= 0: break
         score = goals-left.sum(), -k
-        if score>rank and abs(q-home).max()<.0009 and not v.any() and clear(p.qadr,np.array(track)):
+        if score>rank and abs(q-home).max()<.0009>abs(v).max() and clear(p.qadr,np.array(track)):
             best, rank = (commands,np.array(track)), score
     # Bend within a rest-to-rest velocity envelope.
     step = np.arange(1, 55)

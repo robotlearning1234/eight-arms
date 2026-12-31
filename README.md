@@ -78,6 +78,8 @@ simulator drives every arm home by itself from 0.25 rad away once all targets ar
 
 ## Who wrote it
 
+A project by [@wan73184085](https://x.com/wan73184085).
+
 GPT-6.3 Astra wrote both planners in long unattended sessions with only a task description and the simulator
 ([tasks, prompts, start programs, logs](reproduce/authoring)). Claude then rewrote most of the long one's
 search, steps 2 to 6 above, and removed parts that made no difference when switched off. In the short one Claude changed the time

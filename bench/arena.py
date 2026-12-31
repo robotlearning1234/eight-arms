@@ -175,19 +175,19 @@ def randomize(env, planning_env, rng, rail):
   env._start_joint_config = start
 
 
-def between_steps(env, poses):
-  """Contacts at FINE samples inside every step: the simulator itself only looks at the step ends."""
+def between_steps(env, poses, played):
+  """Contacts at FINE samples inside every step. The simulator looks at the ends of the steps it played, nobody at those of later ones."""
   import mujoco
   import numpy as np
   m, live = env.world._model, env.world._data
   d = mujoco.MjData(m)
   d.mocap_pos[:], d.mocap_quat[:] = live.mocap_pos, live.mocap_quat
   steps, deepest = 0, 0.
-  for a, b in zip(poses, poses[1:]):
+  for n, (a, b) in enumerate(zip(poses, poses[1:])):
     if np.abs(b - a).max() < 1e-7:
       continue
     worst = 1.
-    for i in range(1, FINE):
+    for i in range(1, FINE + (n >= played)):
       d.qpos[:] = a + (b - a) * i / FINE
       mujoco.mj_kinematics(m, d)
       mujoco.mj_collision(m, d)
@@ -312,7 +312,7 @@ def referee(env, commands):
   for q in way:
     poses.append(poses[-1].copy())
     poses[-1][joints] = q
-  fine, depth = between_steps(env, poses)
+  fine, depth = between_steps(env, poses, k)
   return dict(solved=len(solved), targets=len(states), collisions=int(env.total_collision_robot_steps()), fine_steps=fine, deepest_mm=depth,
               home=err < 1e-3, home_error=err,
               makespan_s=round((max(last_motion, last_solve + env._dwell_steps if solved else 0) + len(way)) * dt, 3),

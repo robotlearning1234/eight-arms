@@ -92,7 +92,8 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
   plan = np.load(Path(plans) / f'{episode}.npz')
   times, paths, d = plan['times'], plan['paths'], mj.MjData(m)
   bases = np.array([env.world.GetRobotBaseTransform(a)[:3, 3] for a in env._robots])
-  theirs = [b[:3] for b in json.loads((HERE / 'cuarms/cell.json').read_text())['bases']]
+  cell = json.loads((HERE / 'cuarms/cell.json').read_text())
+  theirs, start = [b[:3] for b in cell['bases']], cell['start']
   d.mocap_pos[:], d.mocap_quat[:], d.qpos[:] = p['mocap_pos'], p['mocap_quat'], p['qpos']
   touching, depth = set(), 0.
   hold, reached = np.full((8, 40), -.001), np.zeros(40, bool)  # seconds since the first sample on the target
@@ -112,7 +113,7 @@ def baseline_one(episode, plans=HERE / 'cuarms/plans'):
     turn = np.einsum('aij,tij->at', d.site_xmat[p['tip']].reshape(8, 3, 3), p['target_rot'])
     hold = np.where(near & (turn > 1 + 2 * np.cos(p['ang_tol'])), hold + .001, -.001)
     reached |= (hold >= .4995).any(0)
-  return dict(episode=episode, solved=int(reached.sum()), home=bool(np.abs(paths[-1] - paths[0]).max() < 1e-3), makespan_s=round(float(times[-1]), 2),
+  return dict(episode=episode, solved=int(reached.sum()), home=bool(np.abs(paths[[0, -1]] - start).max() < 1e-3), makespan_s=round(float(times[-1]), 2),
               steps_with_contact=len(touching), deepest_mm=round(-depth * 1e3, 2))
 
 

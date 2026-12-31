@@ -61,21 +61,21 @@ def plan(p):
             mj.mju_boxQP(step,np.empty((7,14)),None,H,-J.T@error,p.lower[a]-q,p.upper[a]-q)
             q = q+step/max(1,abs(step).max())
     blank = np.tile(home, (p.max_steps+1, 1, 1))
-    best, rank = np.zeros_like(blank[1:], 'f'), (-1,-p.max_steps)
-    def hit(index, q, site=None):
+    best, rank = (np.zeros_like(blank[1:], 'f'),blank[:2]), (-1,-p.max_steps)
+    def hit(index, q, site=None, gap=1):
         if monotonic()-start > 38: raise TimeoutError
         d.qpos[index] = q
         mj.mj_kinematics(m, d)
         mj.mj_collision(m, d)
-        if d.ncon or site is None: return d.ncon
+        if d.ncon or site is None: return d.ncon and d.contact.dist.min()<gap
         # Exclude unintended dwell, in either direction.
         gap = d.site_xpos[site]-p.target_pos
         near = (gap*gap).sum(1)<(p.pos_tol+.00002)**2
         return (p.target_rot[near].reshape(-1,9) @ d.site_xmat[site] > 2.9317).any()
     # Sample between steps.
-    def clear(index, path, stride=1):
-        return not any(hit(index,q) for j in range(stride,20,stride)
-                       for q in path[:-1]+np.diff(path,axis=0)*j/20)
+    def clear(index, path, looks=20, gap=1):
+        return not any(hit(index,q,None,gap) for j in range(1,looks)
+                       for q in path[:-1]+np.diff(path,axis=0)*j/looks)
     # Replay the actual float32 commands. Check the resulting lines at 5 ms.
     def test(tape, end):
         nonlocal best, rank
@@ -102,7 +102,7 @@ def plan(p):
             if k >= end and not v.any() and hold.max() <= 0: break
         score = goals-left.sum(), -k
         if score>rank and abs(q-home).max()<.0009 and clear(p.qadr,np.array(track)):
-            best, rank = commands, score
+            best, rank = (commands,np.array(track)), score
     # Bend within a rest-to-rest velocity envelope.
     step = np.arange(1, 55)
     cap = np.clip(np.minimum(step,step[:,None]+1-step)*p.amax*dt,0,p.vmax)*dt*.9999
@@ -224,7 +224,7 @@ def plan(p):
                     delay = attempt//2
                     part = tape[delay:delay+len(path)]
                     part[:,a] = path if attempt%2==0 else path[::-1]
-                    if not any(hit(p.qadr,z) for z in part) and clear(p.qadr,part,5):
+                    if not any(hit(p.qadr,z) for z in part) and clear(p.qadr,part,4):
                         end = max(end,delay+len(path)-1)
                         break
                     part[:,a] = home[a]
@@ -233,4 +233,9 @@ def plan(p):
             else:
                 test(tape,end)
                 yield rank,best
-    return max(parallel(optimize),key=lambda pair:pair[0],default=(rank,best))[1]
+    # Of the plans found, return the best one without contact at 1 ms.
+    plans = [*parallel(optimize),(rank,best)]
+    start += 15
+    for _, (commands,track) in sorted(plans,key=lambda x:x[0],reverse=True):
+        if clear(p.qadr,track,100,.0001): return commands
+    return np.zeros_like(commands)

@@ -9,7 +9,7 @@ No neural network. No training. No GPU. AI agents wrote the code by running it, 
 | | lines | targets | mean finish | faster than cuArms | validation cells: targets | mean finish |
 |---|---:|---:|---:|---:|---:|---:|
 | **planner** | 1255 | 400/400 | 8.29 s | 10 of 10 | 435/484 | 9.72 s |
-| **planner_short** | 242 | 400/400 | 13.57 s | 7 of 10 | 426/484 | 18.02 s |
+| **planner_short** | 243 | 400/400 | 13.27 s | 7 of 10 | 426/484 | 18.09 s |
 | cuArms (NVIDIA, GPU) | library | 400/400 | 13.89 s | | not run | |
 
 Contacts found in our 50 saved plans: 0.
@@ -62,13 +62,13 @@ Every step, what it needs and what to expect: [REPRODUCE.md](REPRODUCE.md). One 
 `cells` are twelve generated problems the agents never saw while writing the code: the benchmark workpiece, moved and
 tilted workpieces, 30 random boxes, random start postures and shifted bases. Not every target there can be reached.
 We used these twelve to choose between versions, so treat them as a validation set.
-The long planner reached 435 targets in every pass, the short one 426.
+The long planner reached 435 targets in every pass, the short one 424 to 426.
 
 ## How it works
 
 1. Find several postures per target and arm, using the allowed tolerance. Keep looking for arms that can do a target too.
 2. Connect them with motions that aim for 2 mm distance to everything, less where arms start closer. This is an aim of the search, not a
-   guarantee: in a 1 ms replay of the saved plans the smallest measured gap is 1.832 mm for the long planner and 0.495 mm for the short one. Where the straight way is blocked, take any safe way and cut time out of it:
+   guarantee: in a 1 ms replay of the saved plans the smallest measured gap is 1.832 mm for the long planner and 0.645 mm for the short one. Where the straight way is blocked, take any safe way and cut time out of it:
    join two of its points directly, at the speeds the arm has there.
 3. Anneal who visits what, in which order. For a given order, a shortest path picks the best of the postures found.
 4. Fit the arms into one timetable. An arm can wait at any stop or run its tour backwards.

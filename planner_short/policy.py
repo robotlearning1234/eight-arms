@@ -101,6 +101,7 @@ def plan(p):
                         p.target_rot[t])).magnitude() < p.ang_tol:
                     left[t], hold[a], at[a] = False, dwell, t
             if k >= end and abs(v).max()<1e-3 and hold.max() <= 0: break
+        lost.update(at[hold>0]) # Its dwell did not end in time.
         score = goals-left.sum()-len(lost), -k
         if score>rank and abs(q-home).max()<.0009>abs(v).max() and clear(p.qadr,np.array(track)):
             best, rank = (commands,np.array(track)), score

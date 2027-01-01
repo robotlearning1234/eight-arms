@@ -274,6 +274,24 @@ def test_the_last_check_parks_exactly_when_the_simulator_does(tmp_path, name, ca
   assert commands is None and 'no plan passed' in error
 
 
+@pytest.mark.parametrize('name', ['planner', 'planner_short'])
+@pytest.mark.parametrize('back, solved', [(25, 1), (26, 0)])
+def test_a_hold_cut_off_by_the_end_of_the_episode_is_no_target(tmp_path, name, back, solved):
+  """One target at home, 30 steps: the arm leaves and returns in step `back`, with the whole dwell left or one step less."""
+  import mujoco
+  env = arena.make_env(0, kind='lifted')
+  from roboballet.environments import target
+  p, d = arena.problem(env), env.world._data
+  mujoco.mj_kinematics(env.world._model, d)
+  env = arena.make_env(0, kind='lifted', targets=[target.TargetInfo(
+      position=np.float32(d.site_xpos[p['tip'][0]]), rotation=np.float32(d.site_xmat[p['tip'][0]].reshape(3, 3)))])
+  tape = np.zeros((30, 8, 7), np.float32)
+  tape[0, 0, 3], tape[back - 1, 0, 3] = .8, -.8
+  commands, _, error = last_check(tmp_path, name, env, [tape])
+  assert arena.referee(env, tape)['solved'] == solved
+  assert (commands is not None and not error) if solved else (commands is None and 'no plan passed' in error)
+
+
 def test_a_contact_while_settling_is_reported():
   """The arms pass home at speed in the very last step and turn round; two of them touch at one of the turning poses only."""
   row = arena.referee(run.build('cells', 9002), np.load(ROOT / 'tests/data/touches_while_settling.npz')['commands'])
